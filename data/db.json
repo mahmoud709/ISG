@@ -1,0 +1,312 @@
+{
+  "users": [
+    {
+      "id": "user_0001",
+      "name": "محمود شلبي",
+      "username": "admin",
+      "role": "admin",
+      "jobTitle": "مدير النظام",
+      "salt": "6c5168337fa4fb95094af5dea376101b",
+      "passwordHash": "e9652afad512e1c4076dac4184bc1bfd2879543f92457b6329614fcf3344af3c6465215eb504454deb4667aee4531580f148a443ae6b688f67e51c65730c7dd0",
+      "active": true,
+      "createdAt": "2026-11-12T10:59:26.458Z"
+    },
+    {
+      "id": "user_0002",
+      "name": "أحمد سامي",
+      "username": "ahmed",
+      "role": "employee",
+      "jobTitle": "مهندس مكتب فني",
+      "salt": "07a48730cfe72d32fd354377d537b9ca",
+      "passwordHash": "83605b63343f3c19e3acd866a0eff4c77c17106e2f1f130f710bea34d39639c5ea7d6c9cce196ea355b5b394ddf133ccf88ee8f77095f20b67088ceb7b81ac47",
+      "active": true,
+      "createdAt": "2026-11-12T10:59:26.458Z"
+    },
+    {
+      "id": "user_0003",
+      "name": "منى عبد الرحمن",
+      "username": "mona",
+      "role": "employee",
+      "jobTitle": "مسؤول موارد بشرية",
+      "salt": "a9268e2bea3546436a1f30d7134033ba",
+      "passwordHash": "1c0facb4ce6479648649aeb9cc5fa667d6349985ec4170f4bb4f94f60442888cb8f91ba15321cc60eb88ec05621aabc258dfa1257ae827122997c7bff7f95cc2",
+      "active": true,
+      "createdAt": "2026-11-12T10:59:26.458Z"
+    },
+    {
+      "id": "user_0004",
+      "name": "خالد فؤاد",
+      "username": "khaled",
+      "role": "employee",
+      "jobTitle": "محاسب أول",
+      "salt": "f58edb4dd7a8ce22f9824e7378e51807",
+      "passwordHash": "5994e1df2e9556a083104fc458ef43a05cc7da0ac65a09708729595b167eb92ab7f6d19286623f596d8b5cdf2999587ca5966b683f2735341bd7a58cdf9f32a0",
+      "active": true,
+      "createdAt": "2026-11-12T10:59:26.458Z"
+    },
+    {
+      "id": "user_0005",
+      "name": "سارة يوسف",
+      "username": "sara",
+      "role": "employee",
+      "jobTitle": "مهندس تنفيذ",
+      "salt": "0e40b7af11e198677f9111019ed86bc7",
+      "passwordHash": "4e8c35b6536c8bfbed127323fc0ab0d178490fe5ae5bd6986b8336cf872fbf13747bfea7549f40a1cfd6f8ccbbe52471135c6a38f8eb171fa9f04b70fdaaed47",
+      "active": true,
+      "createdAt": "2026-11-12T10:59:26.458Z"
+    }
+  ],
+  "folders": [
+    {
+      "id": "folder_0006",
+      "name": "المشاريع",
+      "parentId": null,
+      "createdAt": "2026-11-14T10:59:26.458Z",
+      "driveKey": null
+    },
+    {
+      "id": "folder_0007",
+      "name": "THE PYLON",
+      "parentId": "folder_0006",
+      "createdAt": "2026-11-16T10:59:26.458Z",
+      "driveKey": null
+    },
+    {
+      "id": "folder_0008",
+      "name": "أوبسيديان تاور",
+      "parentId": "folder_0006",
+      "createdAt": "2026-11-17T10:59:26.458Z",
+      "driveKey": null
+    },
+    {
+      "id": "folder_0009",
+      "name": "لوميا لاجونز",
+      "parentId": "folder_0006",
+      "createdAt": "2026-11-18T10:59:26.458Z",
+      "driveKey": null
+    },
+    {
+      "id": "folder_000a",
+      "name": "الموارد البشرية",
+      "parentId": null,
+      "createdAt": "2026-11-15T10:59:26.458Z",
+      "driveKey": null
+    },
+    {
+      "id": "folder_000b",
+      "name": "المالية",
+      "parentId": null,
+      "createdAt": "2026-11-15T10:59:26.458Z",
+      "driveKey": null
+    },
+    {
+      "id": "folder_000c",
+      "name": "العقود",
+      "parentId": null,
+      "createdAt": "2026-11-16T10:59:26.458Z",
+      "driveKey": null
+    },
+    {
+      "id": "folder_000d",
+      "name": "التسويق والميديا",
+      "parentId": null,
+      "createdAt": "2026-11-20T10:59:26.458Z",
+      "driveKey": null
+    }
+  ],
+  "permissions": [
+    {
+      "folderId": "folder_0007",
+      "userId": "user_0002",
+      "canUpload": true
+    },
+    {
+      "folderId": "folder_0007",
+      "userId": "user_0005",
+      "canUpload": true
+    },
+    {
+      "folderId": "folder_0008",
+      "userId": "user_0002",
+      "canUpload": true
+    },
+    {
+      "folderId": "folder_0008",
+      "userId": "user_0005",
+      "canUpload": false
+    },
+    {
+      "folderId": "folder_0009",
+      "userId": "user_0005",
+      "canUpload": true
+    },
+    {
+      "folderId": "folder_000a",
+      "userId": "user_0003",
+      "canUpload": true
+    },
+    {
+      "folderId": "folder_000a",
+      "userId": "user_0002",
+      "canUpload": false
+    },
+    {
+      "folderId": "folder_000b",
+      "userId": "user_0004",
+      "canUpload": true
+    },
+    {
+      "folderId": "folder_000c",
+      "userId": "user_0004",
+      "canUpload": false
+    },
+    {
+      "folderId": "folder_000c",
+      "userId": "user_0002",
+      "canUpload": false
+    },
+    {
+      "folderId": "folder_000d",
+      "userId": "user_0005",
+      "canUpload": false
+    }
+  ],
+  "files": [
+    {
+      "id": "file_000e",
+      "name": "عقد مشروع THE PYLON - النسخة الموقعة.pdf",
+      "mimeType": "application/pdf",
+      "size": 1843200,
+      "key": "03343dd0cea74b6e0faa0d8dc51a895d",
+      "folderId": "folder_000c",
+      "uploadedBy": "user_0004",
+      "uploadedByName": "خالد فؤاد",
+      "createdAt": "2026-12-11T10:59:26.458Z"
+    },
+    {
+      "id": "file_000f",
+      "name": "مستخلص أعمال نوفمبر 2026.xlsx",
+      "mimeType": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+      "size": 96400,
+      "key": "dbac723134112d87d8f26e0c4f878db1",
+      "folderId": "folder_000b",
+      "uploadedBy": "user_0004",
+      "uploadedByName": "خالد فؤاد",
+      "createdAt": "2026-12-10T10:59:26.458Z"
+    },
+    {
+      "id": "file_000g",
+      "name": "جدول كميات أوبسيديان تاور.pdf",
+      "mimeType": "application/pdf",
+      "size": 2451200,
+      "key": "2c04a4ad9e647957bc8d37a10a2e5a35",
+      "folderId": "folder_0008",
+      "uploadedBy": "user_0002",
+      "uploadedByName": "أحمد سامي",
+      "createdAt": "2026-12-09T10:59:26.458Z"
+    },
+    {
+      "id": "file_000h",
+      "name": "مخططات لوميا لاجونز - الدور الأرضي.dwg",
+      "mimeType": "application/acad",
+      "size": 5242880,
+      "key": "e620e1bd1ec412209dc13b18c6524f32",
+      "folderId": "folder_0009",
+      "uploadedBy": "user_0005",
+      "uploadedByName": "سارة يوسف",
+      "createdAt": "2026-12-08T10:59:26.458Z"
+    },
+    {
+      "id": "file_000i",
+      "name": "كشف حضور وانصراف - نوفمبر.xlsx",
+      "mimeType": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+      "size": 48200,
+      "key": "2d664197235697bbac18d3d5f1d701b2",
+      "folderId": "folder_000a",
+      "uploadedBy": "user_0003",
+      "uploadedByName": "منى عبد الرحمن",
+      "createdAt": "2026-12-07T10:59:26.458Z"
+    },
+    {
+      "id": "file_000j",
+      "name": "تقرير سلامة موقع THE PYLON.pdf",
+      "mimeType": "application/pdf",
+      "size": 738100,
+      "key": "791ca0f36231b8153d0dce91804bca1d",
+      "folderId": "folder_0007",
+      "uploadedBy": "user_0005",
+      "uploadedByName": "سارة يوسف",
+      "createdAt": "2026-12-06T10:59:26.458Z"
+    },
+    {
+      "id": "file_000k",
+      "name": "عرض سعر توريد حديد - مورد.pdf",
+      "mimeType": "application/pdf",
+      "size": 412000,
+      "key": "bd8d255081cd2f7eed19a6f5e4bc684a",
+      "folderId": "folder_000b",
+      "uploadedBy": "user_0004",
+      "uploadedByName": "خالد فؤاد",
+      "createdAt": "2026-12-04T10:59:26.458Z"
+    },
+    {
+      "id": "file_000l",
+      "name": "خطاب ضمان بنكي - أوبسيديان.pdf",
+      "mimeType": "application/pdf",
+      "size": 301000,
+      "key": "b7698b70efaddf92bb3ae1e6521bdb80",
+      "folderId": "folder_000c",
+      "uploadedBy": "user_0004",
+      "uploadedByName": "خالد فؤاد",
+      "createdAt": "2026-12-03T10:59:26.458Z"
+    },
+    {
+      "id": "file_000m",
+      "name": "صور تقدم أعمال - أكتوبر.zip",
+      "mimeType": "application/zip",
+      "size": 8912000,
+      "key": "2d54f4721a12737af96398acbda707d8",
+      "folderId": "folder_0008",
+      "uploadedBy": "user_0002",
+      "uploadedByName": "أحمد سامي",
+      "createdAt": "2026-12-01T10:59:26.458Z"
+    },
+    {
+      "id": "file_000n",
+      "name": "خطة تسويق الربع الأول 2027.docx",
+      "mimeType": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+      "size": 128000,
+      "key": "0433452a2f90b1a6b34b5961d4cd49d7",
+      "folderId": "folder_000d",
+      "uploadedBy": "user_0005",
+      "uploadedByName": "سارة يوسف",
+      "createdAt": "2026-11-30T10:59:26.458Z"
+    },
+    {
+      "id": "file_000o",
+      "name": "محضر اجتماع موقع لوميا لاجونز.pdf",
+      "mimeType": "application/pdf",
+      "size": 156000,
+      "key": "e64186d05e3243ee7bcc2a60e6df71be",
+      "folderId": "folder_0009",
+      "uploadedBy": "user_0005",
+      "uploadedByName": "سارة يوسف",
+      "createdAt": "2026-11-28T10:59:26.458Z"
+    },
+    {
+      "id": "file_000p",
+      "name": "بيان مرتبات نوفمبر 2026.xlsx",
+      "mimeType": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+      "size": 71200,
+      "key": "55189b49b7a5d11ef1361f6cf16111c6",
+      "folderId": "folder_000a",
+      "uploadedBy": "user_0003",
+      "uploadedByName": "منى عبد الرحمن",
+      "createdAt": "2026-11-27T10:59:26.458Z"
+    }
+  ],
+  "settings": {
+    "storageDriver": "local"
+  },
+  "seq": 25
+}
