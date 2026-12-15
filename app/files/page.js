@@ -4,7 +4,7 @@ import {
   getSettings, loadTree, listFiles, fileCounts, listActivities,
 } from '../../lib/repo';
 import {
-  canUpload, canView, canDownload, breadcrumb, visibleFolderIds, rollupCounts,
+  canUpload, canView, canDownload, canEdit, canManage, breadcrumb, visibleFolderIds, rollupCounts,
 } from '../../lib/permissions';
 import { formatBytes, formatDate, timeAgo, ACTION_LABEL } from '../../lib/format';
 import Shell from '../../components/Shell';
@@ -94,10 +94,14 @@ export default async function FilesPage({ searchParams }) {
     createdAt: item.createdAt,
     size: counts[item._id]?.size || 0,
     allowed: canView(user, item._id, tree),
+    canManage: canManage(user, item._id, tree),
+    canUpload: canUpload(user, item._id, tree),
   }));
   const tableFiles = files.map((file) => ({
     ...file,
     canDownload: canDownload(user, file.folderId, tree),
+    canEdit: canEdit(user, file.folderId, tree),
+    canUploadParent: canUpload(user, file.folderId, tree),
     folderName: tree.folders.find((item) => item._id === file.folderId)?.name || '',
   }));
   const accessibleFileCount = countRows.reduce((sum, row) => sum + (row.count || 0), 0);
@@ -106,15 +110,15 @@ export default async function FilesPage({ searchParams }) {
   const hour = Number(new Date().toLocaleString('en-GB', { hour: '2-digit', hour12: false, timeZone: 'Africa/Cairo' }));
   const greeting = hour < 12 ? 'Good morning' : hour < 17 ? 'Good afternoon' : 'Good evening';
   const title = recent
-    ? 'Workspace Home ? Recent files'
+    ? 'Workspace Home | Recent files'
     : folder
-      ? `Workspace Home ? Document Library / ${folder.name}`
-      : `Workspace Home ? Document Library`;
+      ? `Workspace Home | Document Library / ${folder.name}`
+      : `Workspace Home | Document Library`;
   const subtitle = recent
     ? `Recent files you can access, ${firstName}`
     : folder
       ? `Folder: ${crumbs.map((item) => item.name).join(' / ')}`
-      : `${greeting}, ${firstName} ? Browse the folders and files shared with you.`;
+      : `${greeting}, ${firstName} - Browse the folders and files shared with you.`;
   const canPut = Boolean(folder && canUpload(user, folder._id, tree));
 
   return (
@@ -163,19 +167,19 @@ export default async function FilesPage({ searchParams }) {
               <span className="employee-folder-icon"><Icon name="folder" size={17} /></span>
               <div>
                 <strong>{folder?.name || (recent ? 'Recent files' : 'Document Library')}</strong>
-                <span>{folder ? `Folder ? ${crumbs.map((item) => item.name).join(' / ')}` : `${visible.length} folders ? ${accessibleFileCount} documents`}</span>
+                <span>{folder ? `Folder - ${crumbs.map((item) => item.name).join(' / ')}` : `${visible.length} folders - ${accessibleFileCount} documents`}</span>
               </div>
             </div>
             <form method="get" className="employee-search">
               <Icon name="search" size={16} />
-              <input name="q" defaultValue={q} placeholder="Search documents, drawings, transmittals?" aria-label="Search files" />
+              <input name="q" defaultValue={q} placeholder="Search documents, drawings, transmittals..." aria-label="Search files" />
               {folderId ? <input type="hidden" name="folder" value={folderId} /> : null}
               {recent ? <input type="hidden" name="view" value="recent" /> : null}
               <button className="btn btn-ghost btn-sm" type="submit">Search</button>
             </form>
           </div>
           {canPut ? <div className="employee-upload"><UploadBox folderId={folder._id} directUpload={storageDriver === 'drive'} compact /></div> : null}
-          <EmployeeFileTable files={tableFiles} folders={tableFolders} lastActs={lastActs} folderId={folderId} isRecent={recent} />
+          <EmployeeFileTable files={tableFiles} folders={tableFolders} lastActs={lastActs} folderId={folderId} isRecent={recent} canManageFolder={folder ? canManage(user, folder._id, tree) : user.role === 'admin'} canUploadFolder={canPut} />
         </main>
       </div>
     </Shell>

@@ -4,7 +4,6 @@ import SignOutButton from './SignOutButton';
 import SidebarToggle from './SidebarToggle';
 import NotificationBell from './NotificationBell';
 import { initials } from '../lib/format';
-import { notificationSummary } from '../lib/repo';
 
 const ADMIN_NAV = [
   { href: '/admin', label: 'Dashboard', icon: 'dashboard', key: 'dashboard' },
@@ -95,7 +94,7 @@ export default async function Shell({ user, branding, active, title, subtitle, a
           <div className="topbar-actions">
             <SidebarToggle />
             {actions}
-            <NotificationBell unreadCount={unread} initialItems={initialNotifications} />
+            <NotificationBell unreadCount={0} initialItems={[]} />
           </div>
         </div>
         {children}

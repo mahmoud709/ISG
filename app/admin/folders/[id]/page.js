@@ -9,6 +9,7 @@ import Icon from '../../../../components/icons';
 import UploadBox from '../../../../components/UploadBox';
 import ActivityFeed from '../../../../components/ActivityFeed';
 import PermissionBulkActions from '../../../../components/PermissionBulkActions';
+import PermissionEditorForm from '../../../../components/PermissionEditorForm';
 
 export default async function FolderPermissionsPage({ params, searchParams }) {
   const user = await adminUser();
@@ -42,8 +43,7 @@ export default async function FolderPermissionsPage({ params, searchParams }) {
             <h3>Who can see this folder?</h3>
             <span className="meta">Set here, inherited by subfolders</span>
           </div>
-          <form action="/api/admin/permissions" method="post">
-            <input type="hidden" name="folderId" value={folder._id} />
+          <PermissionEditorForm folderId={folder._id}>
             <PermissionBulkActions />
             <div className="table-scroll"><table>
               <thead><tr><th>Employee</th><th>Effective access</th><th>Set for this folder</th></tr></thead>
@@ -87,10 +87,7 @@ export default async function FolderPermissionsPage({ params, searchParams }) {
                 {!employees.length ? <tr><td colSpan={3}><div className="empty">No employees yet. Create accounts first.</div></td></tr> : null}
               </tbody>
             </table></div>
-            <div className="card-pad" style={{ borderTop: '1px solid var(--line)' }}>
-              <button className="btn btn-primary" type="submit"><Icon name="check" size={16} /> Save permissions</button>
-            </div>
-          </form>
+          </PermissionEditorForm>
         </div>
 
         <div style={{ display: 'grid', gap: 16 }}>

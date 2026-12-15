@@ -26,6 +26,7 @@ export default function NotificationBell({ unreadCount: initialUnread = 0, initi
   }, []);
 
   useEffect(() => {
+    refresh().catch(() => {});
     const timer = window.setInterval(() => {
       if (document.visibilityState === 'visible') refresh().catch(() => {});
     }, 20000);

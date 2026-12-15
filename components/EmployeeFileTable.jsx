@@ -1,13 +1,16 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import Icon from './icons';
 import { fileKind, formatBytes, formatDate, timeAgo, ACTION_LABEL } from '../lib/format';
 
+const CLIPBOARD_KEY = 'isg-workspace-clipboard';
+
 function fileType(name = '') {
   const extension = name.split('.').pop().toLowerCase();
-  if (['pdf'].includes(extension)) return 'PDF';
+  if (extension === 'pdf') return 'PDF';
   if (['doc', 'docx', 'odt', 'rtf'].includes(extension)) return 'Word';
   if (['xls', 'xlsx', 'csv'].includes(extension)) return 'Excel';
   if (['png', 'jpg', 'jpeg', 'gif', 'webp', 'svg'].includes(extension)) return 'Images';
@@ -29,13 +32,138 @@ function exportCsv(rows) {
   window.setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
-export default function EmployeeFileTable({ files = [], folders = [], lastActs = {}, folderId = null, isRecent = false }) {
+export default function EmployeeFileTable({
+  files = [], folders = [], lastActs = {}, folderId = null, isRecent = false,
+  canManageFolder = false, canUploadFolder = false,
+}) {
+  const router = useRouter();
   const [filter, setFilter] = useState('All types');
   const [details, setDetails] = useState(true);
+  const [clipboard, setClipboard] = useState(null);
+  const [contextMenu, setContextMenu] = useState(null);
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState('');
   const filteredFiles = useMemo(() => filter === 'All types' ? files : files.filter((file) => fileType(file.name) === filter), [files, filter]);
 
+  useEffect(() => {
+    try {
+      const saved = sessionStorage.getItem(CLIPBOARD_KEY);
+      if (saved) setClipboard(JSON.parse(saved));
+    } catch { setClipboard(null); }
+  }, []);
+
+  useEffect(() => {
+    if (!contextMenu) return undefined;
+    const close = () => setContextMenu(null);
+    const keydown = (event) => { if (event.key === 'Escape') close(); };
+    window.addEventListener('click', close);
+    window.addEventListener('scroll', close, true);
+    window.addEventListener('keydown', keydown);
+    return () => {
+      window.removeEventListener('click', close);
+      window.removeEventListener('scroll', close, true);
+      window.removeEventListener('keydown', keydown);
+    };
+  }, [contextMenu]);
+
+  function showContext(event, item = null) {
+    event.preventDefault();
+    event.stopPropagation();
+    setMessage('');
+    const width = 225;
+    const height = 280;
+    setContextMenu({
+      x: Math.max(8, Math.min(event.clientX, window.innerWidth - width - 8)),
+      y: Math.max(8, Math.min(event.clientY, window.innerHeight - height - 8)),
+      item,
+    });
+  }
+
+  function setClipboardItem(action, item) {
+    const next = { action, kind: item.kind, id: item.id, name: item.name };
+    setClipboard(next);
+    try { sessionStorage.setItem(CLIPBOARD_KEY, JSON.stringify(next)); } catch {}
+    setMessage(action === 'cut' ? `Ready to move: ${item.name}` : `Copied: ${item.name}`);
+    setContextMenu(null);
+  }
+
+  async function paste(destinationFolderId) {
+    if (!clipboard || !destinationFolderId || busy) return;
+    setBusy(true);
+    setMessage('');
+    try {
+      const response = await fetch('/api/workspace/clipboard', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+        body: JSON.stringify({ action: clipboard.action, kind: clipboard.kind, id: clipboard.id, destinationFolderId }),
+      });
+      const result = await response.json().catch(() => ({}));
+      if (!response.ok) {
+        const messages = { NO_PERMISSION: 'You do not have permission to do that here.', DESTINATION_NOT_FOUND: 'The destination folder no longer exists.', FILE_NOT_FOUND: 'The source file no longer exists.', FOLDER_NOT_FOUND: 'The source folder no longer exists.', CANNOT_MOVE_FOLDER_INSIDE_ITSELF: 'A folder cannot be moved into itself or one of its subfolders.', ALREADY_IN_THIS_FOLDER: 'This file is already in that folder.' };
+        throw new Error(messages[result.error] || result.error || 'Could not paste this item');
+      }
+      const completed = clipboard;
+      if (completed.action === 'cut') {
+        setClipboard(null);
+        try { sessionStorage.removeItem(CLIPBOARD_KEY); } catch {}
+      }
+      setMessage(`${completed.action === 'cut' ? 'Moved' : 'Copied'}: ${completed.name}`);
+      setContextMenu(null);
+      router.refresh();
+    } catch (error) {
+      setMessage(String(error.message || 'Clipboard action failed'));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function createNewFolder() {
+    const name = window.prompt('New folder name');
+    if (!name?.trim() || busy) return;
+    setBusy(true);
+    setMessage('');
+    try {
+      const response = await fetch('/api/folders', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+        body: JSON.stringify({ name: name.trim(), parentId: folderId }),
+      });
+      const result = await response.json().catch(() => ({}));
+      if (!response.ok) {
+        const messages = { NO_PERMISSION: 'You do not have permission to create folders here.', PARENT_FOLDER_NOT_FOUND: 'The parent folder no longer exists.', FOLDER_NAME_REQUIRED: 'Enter a folder name.', INVALID_FOLDER_NAME: 'Choose a valid folder name.' };
+        throw new Error(messages[result.error] || result.error || 'Could not create folder');
+      }
+      setMessage(`Folder created: ${result.folder?.name || name.trim()}`);
+      setContextMenu(null);
+      router.refresh();
+    } catch (error) {
+      setMessage(String(error.message || 'Folder creation failed'));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  function chooseUpload() {
+    setContextMenu(null);
+    window.dispatchEvent(new CustomEvent('isg:choose-upload'));
+  }
+
+  function openFolder(folderIdToOpen) {
+    router.push(`/files?folder=${encodeURIComponent(folderIdToOpen)}`);
+  }
+
+  function folderMenuItem(folder) {
+    return { id: folder._id, name: folder.name, kind: 'folder', canCopy: folder.canManage, canCut: folder.canManage, canPaste: clipboard?.kind === 'file' ? folder.canUpload : folder.canManage };
+  }
+
+  function fileMenuItem(file) {
+    return { id: file._id, name: file.name, kind: 'file', canCopy: file.canDownload, canCut: file.canEdit, canPaste: file.canUploadParent, parentId: file.folderId };
+  }
+
+  const menuItem = contextMenu?.item;
+
   return (
-    <section className="employee-table-card">
+    <section className="employee-table-card" onContextMenu={(event) => showContext(event)}>
       <div className="employee-table-toolbar">
         <div className="employee-table-title">
           <span className="employee-folder-icon"><Icon name="folder" size={17} /></span>
@@ -57,41 +185,49 @@ export default function EmployeeFileTable({ files = [], folders = [], lastActs =
           <button type="button" className={`btn btn-ghost btn-sm ${details ? 'selected' : ''}`} onClick={() => setDetails((value) => !value)} aria-pressed={details}>
             <Icon name="files" size={14} /> {details ? 'Details on' : 'Details off'}
           </button>
+          {clipboard && folderId ? <button type="button" className="btn btn-primary btn-sm" disabled={busy} onClick={() => paste(folderId)}>{busy ? <span className="button-spinner" /> : 'Paste here'}</button> : null}
         </div>
       </div>
+
+      {message ? <div className={`employee-context-status ${/failed|could not|permission|not found/i.test(message) ? 'error' : ''}`} role="status">{message}</div> : null}
+      {clipboard ? <div className="employee-clipboard-note"><Icon name={clipboard.action === 'cut' ? 'files' : 'check'} size={14} /> {clipboard.action === 'cut' ? 'Cut' : 'Copied'}: <strong>{clipboard.name}</strong> <button type="button" onClick={() => { setClipboard(null); sessionStorage.removeItem(CLIPBOARD_KEY); }}>Clear</button></div> : null}
 
       <div className="employee-table-scroll">
         <table className="employee-file-table">
           <thead><tr><th>Name</th><th>Modified</th><th>Modified by</th><th>File size</th><th>Sharing</th><th>Actions</th></tr></thead>
           <tbody>
-            {folders.map((folder) => (
-              <tr key={`folder-${folder._id}`}>
-                <td>
-                  <Link className="employee-name-cell" href={`/files?folder=${folder._id}`}>
-                    <span className="employee-file-type folder"><Icon name="folder" size={15} /></span>
-                    <span>{folder.name}<small>{folder.description || 'Folder'}</small></span>
-                  </Link>
-                </td>
-                <td>{formatDate(folder.updatedAt || folder.createdAt)}</td>
-                <td>?</td>
-                <td>{folder.size ? formatBytes(folder.size) : '?'}</td>
-                <td><span className="employee-sharing">{folder.allowed ? 'Available' : 'Request access'}</span></td>
-                <td><Link className="btn btn-ghost btn-sm" href={`/files?folder=${folder._id}`}>{folder.allowed ? 'Open folder' : 'Request access'} <Icon name="chevronRight" size={13} /></Link></td>
-              </tr>
-            ))}
+            {folders.map((folder) => {
+              const menuItemForFolder = folderMenuItem(folder);
+              return (
+                <tr key={`folder-${folder._id}`} onContextMenu={(event) => showContext(event, menuItemForFolder)} onDoubleClick={() => openFolder(folder._id)} className={clipboard?.kind === 'folder' && clipboard.id === folder._id && clipboard.action === 'cut' ? 'employee-cut-row' : ''}>
+                  <td>
+                    <button className="employee-name-cell employee-folder-open" type="button" onClick={() => setMessage(`Selected folder: ${folder.name}`)} aria-label={`Select folder ${folder.name}; double-click to open`}>
+                      <span className="employee-file-type folder"><Icon name="folder" size={15} /></span>
+                      <span>{folder.name}<small>{folder.description || 'Folder'}</small></span>
+                    </button>
+                  </td>
+                  <td>{formatDate(folder.updatedAt || folder.createdAt)}</td>
+                  <td>-</td>
+                  <td>{folder.size ? formatBytes(folder.size) : '-'}</td>
+                  <td><span className="employee-sharing">{folder.allowed ? 'Available' : 'Request access'}</span></td>
+                  <td><button type="button" className="btn btn-ghost btn-sm" onClick={() => openFolder(folder._id)}>{folder.allowed ? 'Open folder' : 'Request access'} <Icon name="chevronRight" size={13} /></button></td>
+                </tr>
+              );
+            })}
             {filteredFiles.map((file) => {
               const kind = fileKind(file.name, file.mimeType);
               const last = lastActs[file._id];
+              const item = fileMenuItem(file);
               return (
-                <tr key={file._id}>
+                <tr key={file._id} onContextMenu={(event) => showContext(event, item)} className={clipboard?.kind === 'file' && clipboard.id === file._id && clipboard.action === 'cut' ? 'employee-cut-row' : ''}>
                   <td>
                     <Link className="employee-name-cell" href={`/files/${file._id}`}>
                       <span className={`employee-file-type ${kind.cls}`}>{kind.label}</span>
-                      <span>{file.name}{details ? <small>{file.folderName || 'Workspace file'}{last ? ` ? ${ACTION_LABEL[last.action] || last.action} by ${last.actorName}` : ''}</small> : null}</span>
+                      <span>{file.name}{details ? <small>{file.folderName || 'Workspace file'}{last ? ` - ${ACTION_LABEL[last.action] || last.action} by ${last.actorName}` : ''}</small> : null}</span>
                     </Link>
                   </td>
                   <td>{formatDate(file.updatedAt || file.createdAt)}{details && last ? <small className="employee-cell-sub">{timeAgo(last.at)}</small> : null}</td>
-                  <td>{file.updatedByName || file.uploadedByName || '?'}</td>
+                  <td>{file.updatedByName || file.uploadedByName || '-'}</td>
                   <td>{formatBytes(file.size)}</td>
                   <td><span className="employee-sharing">{file.canDownload ? 'Shared' : 'View only'}</span></td>
                   <td className="employee-row-actions">
@@ -107,6 +243,22 @@ export default function EmployeeFileTable({ files = [], folders = [], lastActs =
           <div className="employee-empty"><span><Icon name="folder" size={22} /></span>{files.length ? 'No files match this type.' : isRecent ? 'There are no recent files in the folders you can access.' : folderId ? 'This folder is empty.' : 'No files are available to you yet.'}</div>
         ) : null}
       </div>
+
+      {contextMenu ? (
+        <div className="employee-context-menu" style={{ left: contextMenu.x, top: contextMenu.y }} role="menu" onClick={(event) => event.stopPropagation()} onContextMenu={(event) => event.preventDefault()}>
+          {menuItem ? <div className="employee-context-heading">{menuItem.name}</div> : <div className="employee-context-heading">{folderId ? 'This folder' : 'Workspace'}</div>}
+          {menuItem?.kind === 'folder' ? <button type="button" role="menuitem" onClick={() => { openFolder(menuItem.id); setContextMenu(null); }}><Icon name="folder" size={15} /> Open folder</button> : null}
+          {menuItem?.kind === 'file' ? <Link role="menuitem" href={`/files/${menuItem.id}`} onClick={() => setContextMenu(null)}><Icon name="files" size={15} /> File details</Link> : null}
+          {menuItem?.canCopy ? <button type="button" role="menuitem" onClick={() => setClipboardItem('copy', menuItem)}><Icon name="files" size={15} /> Copy</button> : null}
+          {menuItem?.canCut ? <button type="button" role="menuitem" onClick={() => setClipboardItem('cut', menuItem)}><Icon name="files" size={15} /> Cut</button> : null}
+          {menuItem?.kind === 'file' && menuItem.canCopy ? <button type="button" role="menuitem" onClick={() => { window.location.assign(`/api/files/${menuItem.id}/download`); setContextMenu(null); }}><Icon name="download" size={15} /> Download</button> : null}
+          {menuItem && clipboard && menuItem.canPaste && <button type="button" role="menuitem" disabled={busy} onClick={() => paste(menuItem.kind === 'folder' ? menuItem.id : menuItem.parentId)}><Icon name="files" size={15} /> Paste here</button>}
+          {canManageFolder ? <button type="button" role="menuitem" onClick={createNewFolder}><Icon name="folder" size={15} /> New folder</button> : null}
+          {canUploadFolder ? <button type="button" role="menuitem" onClick={chooseUpload}><Icon name="download" size={15} /> Upload files</button> : null}
+          {clipboard && folderId ? <button type="button" role="menuitem" disabled={busy} onClick={() => paste(folderId)}>{busy ? <span className="button-spinner" /> : <Icon name="files" size={15} />} Paste here</button> : null}
+          {!menuItem && !canManageFolder && !canUploadFolder && !(clipboard && folderId) ? <p>No actions are available in this location.</p> : null}
+        </div>
+      ) : null}
     </section>
   );
 }

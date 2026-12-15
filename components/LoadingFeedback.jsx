@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { usePathname } from 'next/navigation';
 
 function urlForAnchorIsDownload(anchor) {
@@ -22,13 +22,16 @@ function addSpinner(button) {
 export default function LoadingFeedback() {
   const pathname = usePathname();
   const [navigating, setNavigating] = useState(false);
+  const showTimer = useRef(null);
+  const fallbackTimer = useRef(null);
 
   useEffect(() => {
+    window.clearTimeout(showTimer.current);
+    window.clearTimeout(fallbackTimer.current);
     setNavigating(false);
   }, [pathname]);
 
   useEffect(() => {
-    let fallbackTimer;
     const onSubmit = (event) => {
       const form = event.target;
       if (!(form instanceof HTMLFormElement) || (form.method || 'get').toLowerCase() === 'get') return;
@@ -46,11 +49,16 @@ export default function LoadingFeedback() {
       if (urlForAnchorIsDownload(anchor)) return;
       const url = new URL(anchor.href, window.location.href);
       if (url.origin !== window.location.origin || url.pathname === window.location.pathname) return;
-      setNavigating(true);
-      window.clearTimeout(fallbackTimer);
-      fallbackTimer = window.setTimeout(() => setNavigating(false), 12000);
+      window.clearTimeout(showTimer.current);
+      window.clearTimeout(fallbackTimer.current);
+      showTimer.current = window.setTimeout(() => setNavigating(true), 180);
+      fallbackTimer.current = window.setTimeout(() => setNavigating(false), 12000);
     };
-    const onPageShow = () => setNavigating(false);
+    const onPageShow = () => {
+      window.clearTimeout(showTimer.current);
+      window.clearTimeout(fallbackTimer.current);
+      setNavigating(false);
+    };
     document.addEventListener('submit', onSubmit, true);
     document.addEventListener('click', onClick, true);
     window.addEventListener('pageshow', onPageShow);
@@ -58,7 +66,8 @@ export default function LoadingFeedback() {
       document.removeEventListener('submit', onSubmit, true);
       document.removeEventListener('click', onClick, true);
       window.removeEventListener('pageshow', onPageShow);
-      window.clearTimeout(fallbackTimer);
+      window.clearTimeout(showTimer.current);
+      window.clearTimeout(fallbackTimer.current);
     };
   }, []);
 

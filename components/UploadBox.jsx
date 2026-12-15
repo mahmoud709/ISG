@@ -1,6 +1,6 @@
 'use client';
 
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 
 export default function UploadBox({ folderId, directUpload = false, compact = false }) {
@@ -11,6 +11,12 @@ export default function UploadBox({ folderId, directUpload = false, compact = fa
   const [drag, setDrag] = useState(false);
   const inputRef = useRef(null);
   const router = useRouter();
+
+  useEffect(() => {
+    const choose = () => { if (!busy) inputRef.current?.click(); };
+    window.addEventListener('isg:choose-upload', choose);
+    return () => window.removeEventListener('isg:choose-upload', choose);
+  }, [busy]);
 
   function uploadViaServer(file, onProgress) {
     return new Promise((resolve, reject) => {
