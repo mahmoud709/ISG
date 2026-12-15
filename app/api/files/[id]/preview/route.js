@@ -24,18 +24,27 @@ async function readLimited(stream, limit) {
   return Buffer.concat(chunks, size);
 }
 export async function GET(_request, { params }) {
-  const user = await getSessionUser();
-  if (!user) return new Response('Unauthorized', { status: 401 });
-  const { id } = await params;
-  const [file, tree] = await Promise.all([getFile(id), loadTree()]);
-  if (!file) return new Response('Not found', { status: 404 });
-  if (!canView(user, file.folderId, tree)) return new Response('Forbidden', { status: 403 });
-  const ext = String(file.name || '').split('.').pop().toLowerCase();
-  const isPdf = ext === 'pdf' || String(file.mimeType || '').toLowerCase() === 'application/pdf';
-  if (!isPdf && !['docx', 'xlsx', 'xls', 'csv'].includes(ext)) return json({ error: 'PREVIEW_UNSUPPORTED' }, 415);
-  if (!isPdf && Number(file.size) > MAX_OFFICE_BYTES) return json({ error: 'PREVIEW_TOO_LARGE' }, 413);
+  let stage = 'auth';
+  let activeStorageDriver = null;
   try {
+    const user = await getSessionUser();
+    if (!user) return json({ error: 'UNAUTHORIZED' }, 401);
+
+    stage = 'lookup';
+    const { id } = await params;
+    const [file, tree] = await Promise.all([getFile(id), loadTree()]);
+    if (!file) return json({ error: 'FILE_NOT_FOUND' }, 404);
+    if (!canView(user, file.folderId, tree)) return json({ error: 'FORBIDDEN' }, 403);
+
+    const ext = String(file.name || '').split('.').pop().toLowerCase();
+    const isPdf = ext === 'pdf' || String(file.mimeType || '').toLowerCase() === 'application/pdf';
+    if (!isPdf && !['docx', 'xlsx', 'xls', 'csv'].includes(ext)) return json({ error: 'PREVIEW_UNSUPPORTED' }, 415);
+    if (!isPdf && Number(file.size) > MAX_OFFICE_BYTES) return json({ error: 'PREVIEW_TOO_LARGE' }, 413);
+
+    stage = 'storage';
     const storage = await getStorage();
+    activeStorageDriver = storage.driver;
+    stage = 'download';
     const { stream } = await storage.download(file.key);
     if (isPdf) return new Response(stream?.getReader ? stream : Readable.toWeb(stream), { headers: {
       'Content-Type': 'application/pdf',
@@ -43,6 +52,7 @@ export async function GET(_request, { params }) {
       'Cache-Control': 'private, no-store', 'X-Content-Type-Options': 'nosniff',
     } });
     if (Number(file.size) > MAX_OFFICE_BYTES) return json({ error: 'PREVIEW_TOO_LARGE' }, 413);
+    stage = 'parse';
     const buffer = await readLimited(stream, MAX_OFFICE_BYTES);
     if (ext === 'docx') {
       const result = await mammoth.convertToHtml({ buffer });
@@ -64,7 +74,14 @@ export async function GET(_request, { params }) {
     return json({ type: 'spreadsheet', sheets, truncated: workbook.SheetNames.length > MAX_SHEETS });
   } catch (error) {
     if (error?.message === 'PREVIEW_TOO_LARGE') return json({ error: 'PREVIEW_TOO_LARGE' }, 413);
-    console.error('file preview failed', error);
-    return json({ error: 'PREVIEW_FAILED' }, 502);
+    console.error(`file preview failed during ${stage}`, error);
+    const driveDownloadFailure = /^DRIVE_DOWNLOAD_FAILED(?:\s+(\d{3}))?/.exec(String(error?.message || ''));
+    if (driveDownloadFailure) {
+      return json({ error: 'DRIVE_DOWNLOAD_FAILED', status: Number(driveDownloadFailure[1]) || null }, 502);
+    }
+    if (error?.message === 'FILE_MISSING') {
+      return json({ error: activeStorageDriver === 'local' ? 'LOCAL_FILE_MISSING' : 'FILE_MISSING' }, 404);
+    }
+    return json({ error: stage === 'parse' ? 'PREVIEW_PARSE_FAILED' : 'PREVIEW_FAILED', stage }, 502);
   }
 }

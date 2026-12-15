@@ -1109,3 +1109,18 @@ html.sidebar-collapsed .shell .sidebar { transform: translateX(calc(-100% - 8px)
   .shell .topbar-actions { gap: 6px; }
   .shell .btn { padding-inline: 10px; }
 }
+
+.file-page-layout { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; min-width: 0; }
+.file-preview-card { width: 100%; min-width: 0; }
+.file-preview-notice {
+  display: grid;
+  min-height: min(62vh, 720px);
+  place-items: center;
+  padding: 24px;
+  color: var(--muted, #b8c9d9);
+  text-align: center;
+}
+.file-preview-sheet { overflow: auto; max-height: min(72vh, 900px); min-height: min(62vh, 720px); }
+@media (max-width: 640px) {
+  .file-preview-notice,.file-preview-sheet { min-height: min(55vh, 560px); }
+}

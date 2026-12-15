@@ -57,77 +57,58 @@ export default async function FilePage({ params, searchParams }) {
       {ok ? <div className="alert alert-ok">{ok}</div> : null}
       {err ? <div className="alert alert-error">{err}</div> : null}
 
-      <div className="grid" style={{ gridTemplateColumns: '1fr 1.35fr', alignItems: 'start' }}>
-        <div style={{ display: 'grid', gap: 16 }}>
-          <div className="card card-pad">
-            <div style={{ display: 'flex', alignItems: 'center', gap: 14, marginBottom: 14 }}>
-              <div className={`file-ico ${kind.cls}`} style={{ width: 46, height: 46, fontSize: 12 }}>
-                {kind.label}
-              </div>
-              <div style={{ minWidth: 0 }}>
-                <div style={{ fontWeight: 700, fontSize: 15 }}>{file.name}</div>
-                <div className="file-meta">
-                  {formatBytes(file.size)} · v{file.version || 1}
-                </div>
-              </div>
-            </div>
+      <div className="file-page-layout">
+        <FilePreview fileId={file._id} fileName={file.name} />
 
-            <div className="kv">
-              <span>Folder</span>
-              <span>{crumbs.map((c) => c.name).join(' / ')}</span>
+        <div className="card card-pad">
+          <div style={{ display: 'flex', alignItems: 'center', gap: 14, marginBottom: 14 }}>
+            <div className={`file-ico ${kind.cls}`} style={{ width: 46, height: 46, fontSize: 12 }}>
+              {kind.label}
             </div>
-            <div className="kv">
-              <span>uploaded</span>
-              <span>{file.uploadedByName || '—'}</span>
-            </div>
-            <div className="kv">
-              <span>Uploaded</span>
-              <span>{formatDateTime(file.createdAt)}</span>
-            </div>
-            <div className="kv">
-              <span>Last edited by</span>
-              <span>{file.updatedByName || file.uploadedByName || '—'}</span>
-            </div>
-            <div className="kv">
-              <span>Last edited</span>
-              <span>{formatDateTime(file.updatedAt || file.createdAt)}</span>
-            </div>
-            <div className="kv">
-              <span>Type</span>
-              <span className="mono" style={{ fontSize: 12, maxWidth: 210, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} title={file.mimeType}>
-                {file.mimeType || '—'}
-              </span>
+            <div style={{ minWidth: 0 }}>
+              <div style={{ fontWeight: 700, fontSize: 15 }}>{file.name}</div>
+              <div className="file-meta">{formatBytes(file.size)} · v{file.version || 1}</div>
             </div>
           </div>
 
-          {editable ? (
-            <div className="card card-pad">
-              <h3 style={{ fontSize: 14.5, marginBottom: 12 }}>Edit</h3>
-              <form action={`/api/files/${file._id}/rename`} method="post" className="row-form" data-validate>
-                <div className="field" style={{ flex: 1 }}>
-                  <label>File name</label>
-                  <input name="name" defaultValue={file.name} required data-v="filename" />
-                </div>
-                <button className="btn btn-primary" type="submit">
-                  <Icon name="edit" size={15} /> Save
-                </button>
-              </form>
-              {user.role === 'admin' ? (
-                <form action="/api/admin/files" method="post" style={{ marginTop: 10 }}>
-                  <input type="hidden" name="fileId" value={file._id} />
-                  <input type="hidden" name="redirectTo" value={`/files?folder=${file.folderId}`} />
-                  <button className="btn btn-danger btn-sm" type="submit">
-                    <Icon name="trash" size={14} /> Delete file
-                  </button>
-                </form>
-              ) : null}
-            </div>
-          ) : null}
+          <div className="kv"><span>Folder</span><span>{crumbs.map((c) => c.name).join(' / ')}</span></div>
+          <div className="kv"><span>uploaded</span><span>{file.uploadedByName || '—'}</span></div>
+          <div className="kv"><span>Uploaded</span><span>{formatDateTime(file.createdAt)}</span></div>
+          <div className="kv"><span>Last edited by</span><span>{file.updatedByName || file.uploadedByName || '—'}</span></div>
+          <div className="kv"><span>Last edited</span><span>{formatDateTime(file.updatedAt || file.createdAt)}</span></div>
+          <div className="kv">
+            <span>Type</span>
+            <span className="mono" style={{ fontSize: 12, maxWidth: 210, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} title={file.mimeType}>
+              {file.mimeType || '—'}
+            </span>
+          </div>
         </div>
 
-        <div style={{ display: 'grid', gap: 16 }}>
-          <FilePreview fileId={file._id} fileName={file.name} />
-          <div className="card">
+        {editable ? (
+          <div className="card card-pad">
+            <h3 style={{ fontSize: 14.5, marginBottom: 12 }}>Edit</h3>
+            <form action={`/api/files/${file._id}/rename`} method="post" className="row-form" data-validate>
+              <div className="field" style={{ flex: 1 }}>
+                <label>File name</label>
+                <input name="name" defaultValue={file.name} required data-v="filename" />
+              </div>
+              <button className="btn btn-primary" type="submit">
+                <Icon name="edit" size={15} /> Save
+              </button>
+            </form>
+            {user.role === 'admin' ? (
+              <form action="/api/admin/files" method="post" style={{ marginTop: 10 }}>
+                <input type="hidden" name="fileId" value={file._id} />
+                <input type="hidden" name="redirectTo" value={`/files?folder=${file.folderId}`} />
+                <button className="btn btn-danger btn-sm" type="submit">
+                  <Icon name="trash" size={14} /> Delete file
+                </button>
+              </form>
+            ) : null}
+          </div>
+        ) : null}
+
+        <div className="card">
           <div className="card-head">
             <h3>File log</h3>
             <span className="meta">{trail.total} entries — newest first</span>
@@ -159,7 +140,6 @@ export default async function FilePage({ params, searchParams }) {
             <div className="empty">No activity recorded on this file</div>
           )}
           <Pager page={trail.page} pages={trail.pages} total={trail.total} pageSize={trail.pageSize} basePath={'/files/' + file._id} />
-          </div>
         </div>
       </div>
     </Shell>
