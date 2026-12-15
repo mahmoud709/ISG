@@ -26,13 +26,6 @@ const EMPLOYEE_NAV = [
 export default async function Shell({ user, branding, active, title, subtitle, actions, children, sidebarFolders = [], folderId = null }) {
   const nav = user.role === 'admin' ? ADMIN_NAV : EMPLOYEE_NAV;
   const logo = branding?.logo || '/logo-placeholder.svg';
-  const notificationResult = await notificationSummary(user._id, 8).catch(() => ({ unread: 0, items: [] }));
-  const unread = notificationResult.unread;
-  const initialNotifications = notificationResult.items.map((item) => ({
-    _id: item._id, title: item.title, body: item.body || '', link: item.link || null,
-    type: item.type || 'info', read: Boolean(item.read),
-    createdAt: item.createdAt ? new Date(item.createdAt).toISOString() : null,
-  }));
   const accent = branding?.accent || '#c9a34d';
 
   return (
@@ -47,7 +40,6 @@ export default async function Shell({ user, branding, active, title, subtitle, a
           <Link key={item.key} href={item.href} className={`nav-item ${active === item.key ? 'active' : ''}`}>
             <Icon name={item.icon} />
             <span>{item.label}</span>
-            {item.key === 'notifications' && unread ? <span className="nav-badge">{unread}</span> : null}
           </Link>
         ))}
         {user.role !== 'admin' && sidebarFolders.length ? (
