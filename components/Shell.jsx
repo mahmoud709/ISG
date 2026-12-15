@@ -54,7 +54,7 @@ export default async function Shell({ user, branding, active, title, subtitle, a
                 title={folder.name}
               >
                 <Icon name="folder" />
-                <span>{folder.name}</span><span className="nav-folder-meta">{!folder.allowed ? <Icon name="lockSmall" className="nav-folder-lock" size={12} /> : null}{folder.count ? <span className="nav-folder-count">{folder.count}</span> : null}</span>
+                <span className="nav-folder-name">{folder.name}</span><span className="nav-folder-meta">{!folder.allowed ? <Icon name="lockSmall" className="nav-folder-lock" size={12} /> : null}{folder.count ? <span className="nav-folder-count">{folder.count}</span> : null}</span>
               </Link>
             ))}
           </>
@@ -77,6 +77,10 @@ export default async function Shell({ user, branding, active, title, subtitle, a
         </div>
       </aside>
       <main className="main">
+        <div className="mobile-shell-brand">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src={logo} alt={branding?.companyName || 'logo'} />
+        </div>
         <div className="topbar">
           <div>
             <h1>{title}</h1>

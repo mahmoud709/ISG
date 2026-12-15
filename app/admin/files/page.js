@@ -38,6 +38,7 @@ export default async function AdminFilesPage({ searchParams }) {
           <h3>Files ({files.length})</h3>
           <span className="meta">{formatBytes(files.reduce((s, f) => s + (f.size || 0), 0))} total</span>
         </div>
+        <div className="table-scroll">
         <table>
           <thead>
             <tr><th>file</th><th>Folder</th><th>Size</th><th>uploaded</th><th>Last action</th><th style={{ textAlign: 'left' }}>Actions</th></tr>
@@ -76,6 +77,7 @@ export default async function AdminFilesPage({ searchParams }) {
             {!files.length ? <tr><td colSpan={6}><div className="empty">No files{q ? ' with that name' : ' yet'}</div></td></tr> : null}
           </tbody>
         </table>
+        </div>
       </div>
     </Shell>
   );

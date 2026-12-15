@@ -2,6 +2,11 @@ import './globals.css';
 import LoadingFeedback from '../components/LoadingFeedback';
 import { getSettings } from '../lib/repo';
 
+export const viewport = {
+  width: 'device-width',
+  initialScale: 1,
+};
+
 export async function generateMetadata() {
   try {
     const { branding } = await getSettings();

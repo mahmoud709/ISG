@@ -73,7 +73,8 @@ export default async function AccountPage({ searchParams }) {
           <h3>My recent activity</h3>
           <span className="meta">Last 8 actions recorded under your name</span>
         </div>
-        <table>
+        <div className="table-scroll compact-table-scroll">
+        <table className="account-activity-table">
           <tbody>
             {acts.length ? acts.map((a) => (
               <tr key={a._id}>
@@ -83,6 +84,7 @@ export default async function AccountPage({ searchParams }) {
             )) : <tr><td><div className="empty">No activity recorded yet.</div></td></tr>}
           </tbody>
         </table>
+        </div>
       </div>
     </Shell>
   );

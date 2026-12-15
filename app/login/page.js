@@ -51,7 +51,7 @@ export default async function LoginPage({ searchParams }) {
 
         <section className="ws-modal" role="dialog" aria-modal="true" aria-labelledby="welcome-title">
           <div className="ws-modal-head">
-            <span className="ws-shield" aria-hidden="true"><Icon name="shield" size={22} /></span>
+            <img className="ws-logo" src="/isg-mark.png" alt="ISG" />
             <h1 id="welcome-title">Welcome to ISG</h1>
             <p>{branding.companyName} — Secure Portal</p>
           </div>

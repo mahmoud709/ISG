@@ -38,6 +38,7 @@ export default async function UserAccessPage({ params }) {
           <h3>Effective access ({rows.length} folders)</h3>
           <Link href="/admin/folders" className="meta">Open folder permissions</Link>
         </div>
+        <div className="table-scroll">
         <table>
           <thead>
             <tr><th>Folder</th><th>Path</th><th>Effective access</th><th>Where it comes from</th></tr>
@@ -61,6 +62,7 @@ export default async function UserAccessPage({ params }) {
             ))}
           </tbody>
         </table>
+        </div>
       </div>
 
       <div className="card card-pad" style={{ marginTop: 16 }}>
