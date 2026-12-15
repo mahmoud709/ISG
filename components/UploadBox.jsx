@@ -35,34 +35,57 @@ export default function UploadBox({ folderId, directUpload = false, compact = fa
   }
 
   async function uploadDirectToDrive(file, onProgress) {
+    if (!file.size) throw new Error('Empty files cannot be uploaded.');
+
     const sessionRes = await fetch('/api/drive/session', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ folderId, name: file.name, mimeType: file.type, size: file.size }),
     });
-    if (!sessionRes.ok) throw new Error((await sessionRes.json().catch(() => ({}))).error || 'Could not prepare the upload');
-    const { uploadUrl } = await sessionRes.json();
+    const sessionBody = await sessionRes.json().catch(() => ({}));
+    if (!sessionRes.ok) throw new Error(sessionBody.detail || sessionBody.error || 'Could not prepare the upload');
+    const { uploadToken, chunkSize } = sessionBody;
+    if (!uploadToken || !Number.isSafeInteger(chunkSize) || chunkSize <= 0) throw new Error('The server returned an invalid upload session.');
 
-    const uploaded = await new Promise((resolve, reject) => {
-      const xhr = new XMLHttpRequest();
-      xhr.open('PUT', uploadUrl);
-      xhr.timeout = 120000;
-      xhr.upload.onprogress = (event) => {
-        if (event.lengthComputable) onProgress(Math.min(100, Math.round((event.loaded / event.total) * 100)));
-      };
-      xhr.onload = () => {
-        if (xhr.status >= 200 && xhr.status < 300) {
-          try { resolve(JSON.parse(xhr.responseText || '{}')); }
-          catch { reject(new Error('Google Drive returned an unreadable upload response.')); }
-          return;
-        }
-        const detail = (xhr.responseText || xhr.statusText || 'unknown response').slice(0, 240);
-        reject(new Error('Google Drive upload failed (' + xhr.status + '): ' + detail));
-      };
-      xhr.onerror = () => reject(new Error('The browser could not reach Google Drive. Check your network or browser extensions, then retry.'));
-      xhr.ontimeout = () => reject(new Error('Google Drive upload timed out. Check your connection and retry.'));
-      xhr.send(file);
-    });
+    let uploaded = null;
+    for (let start = 0; start < file.size; start += chunkSize) {
+      const end = Math.min(file.size, start + chunkSize);
+      const chunk = file.slice(start, end);
+      const result = await new Promise((resolve, reject) => {
+        const xhr = new XMLHttpRequest();
+        xhr.open('POST', '/api/drive/chunk');
+        xhr.timeout = 120000;
+        xhr.setRequestHeader('Content-Type', 'application/octet-stream');
+        xhr.setRequestHeader('X-Upload-Token', uploadToken);
+        xhr.setRequestHeader('X-Chunk-Start', String(start));
+        xhr.setRequestHeader('X-File-Size', String(file.size));
+        xhr.upload.onprogress = (event) => {
+          if (event.lengthComputable) {
+            const current = start + Math.min(event.loaded, chunk.size);
+            onProgress(Math.min(99, Math.round((current / file.size) * 100)));
+          }
+        };
+        xhr.onload = () => {
+          let body;
+          try { body = JSON.parse(xhr.responseText || '{}'); }
+          catch { reject(new Error('The upload server returned an unreadable response.')); return; }
+          if (xhr.status < 200 || xhr.status >= 300) {
+            reject(new Error(body.detail || body.error || `Upload failed (${xhr.status})`));
+            return;
+          }
+          resolve(body);
+        };
+        xhr.onerror = () => reject(new Error('Could not reach the upload server. Check your connection and retry.'));
+        xhr.ontimeout = () => reject(new Error('Upload timed out. Check your connection and retry.'));
+        xhr.send(chunk);
+      });
+      if (end === file.size) {
+        if (!result.complete || !result.file?.id) throw new Error('Google Drive did not confirm the completed upload.');
+        uploaded = result.file;
+      } else if (result.complete) {
+        throw new Error('Google Drive completed the upload earlier than expected.');
+      }
+    }
 
     const doneRes = await fetch('/api/drive/complete', {
       method: 'POST',
@@ -75,7 +98,8 @@ export default function UploadBox({ folderId, directUpload = false, compact = fa
         size: Number(uploaded.size || file.size),
       }),
     });
-    if (!doneRes.ok) throw new Error('The file was uploaded but the record failed');
+    const doneBody = await doneRes.json().catch(() => ({}));
+    if (!doneRes.ok) throw new Error(doneBody.error || 'The file was uploaded but its record could not be saved.');
   }
 
   async function send(fileList) {
@@ -136,7 +160,7 @@ export default function UploadBox({ folderId, directUpload = false, compact = fa
       >
         <input ref={inputRef} type="file" multiple hidden disabled={busy} onChange={(event) => send(event.target.files)} />
         <strong>{busy ? `Uploading file ${uploadPosition.current} of ${uploadPosition.total} - ${progress}%` : 'Drag files here, or click to choose'}</strong>
-        {compact ? 'You can select more than one file at a time' : directUpload ? 'Files go straight from the browser to Drive, with no file-size limit' : 'PDF, Word, Excel, images, CAD files'}
+        {compact ? 'You can select more than one file at a time' : directUpload ? 'Secure upload to Google Drive with progress shown' : 'PDF, Word, Excel, images, CAD files'}
         {busy ? (
           <div
             className="bar"
