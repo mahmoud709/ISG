@@ -54,6 +54,7 @@ export async function GET(req) {
     refreshToken: tokens.refresh_token,
     email: tokens.id_token ? emailFromIdToken(tokens.id_token) : null,
     accessToken: tokens.access_token,
+    scopes: tokens.scope,
   });
 
   const res = NextResponse.redirect(new URL(`/admin/google?ok=${encodeURIComponent('Google account connected')}`, req.url), 303);

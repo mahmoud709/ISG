@@ -1,4 +1,5 @@
 import './globals.css';
+import LoadingFeedback from '../components/LoadingFeedback';
 import { getSettings } from '../lib/repo';
 
 export async function generateMetadata() {
@@ -15,7 +16,7 @@ export const dynamic = 'force-dynamic';
 export default function RootLayout({ children }) {
   return (
     <html lang="en" dir="ltr">
-      <body>{children}</body>
+      <body><LoadingFeedback />{children}</body>
     </html>
   );
 }

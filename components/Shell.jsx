@@ -4,7 +4,7 @@ import SignOutButton from './SignOutButton';
 import SidebarToggle from './SidebarToggle';
 import NotificationBell from './NotificationBell';
 import { initials } from '../lib/format';
-import { listNotifications, unreadCount } from '../lib/repo';
+import { notificationSummary } from '../lib/repo';
 
 const ADMIN_NAV = [
   { href: '/admin', label: 'Dashboard', icon: 'dashboard', key: 'dashboard' },
@@ -24,13 +24,11 @@ const EMPLOYEE_NAV = [
   { href: '/account', label: 'My account', icon: 'user', key: 'account' },
 ];
 
-export default async function Shell({ user, branding, active, title, subtitle, actions, children }) {
+export default async function Shell({ user, branding, active, title, subtitle, actions, children, sidebarFolders = [], folderId = null }) {
   const nav = user.role === 'admin' ? ADMIN_NAV : EMPLOYEE_NAV;
   const logo = branding?.logo || '/logo-placeholder.svg';
-  const [unread, notificationResult] = await Promise.all([
-    unreadCount(user._id).catch(() => 0),
-    listNotifications(user._id, { pageSize: 8 }).catch(() => ({ items: [] })),
-  ]);
+  const notificationResult = await notificationSummary(user._id, 8).catch(() => ({ unread: 0, items: [] }));
+  const unread = notificationResult.unread;
   const initialNotifications = notificationResult.items.map((item) => ({
     _id: item._id, title: item.title, body: item.body || '', link: item.link || null,
     type: item.type || 'info', read: Boolean(item.read),
@@ -53,6 +51,24 @@ export default async function Shell({ user, branding, active, title, subtitle, a
             {item.key === 'notifications' && unread ? <span className="nav-badge">{unread}</span> : null}
           </Link>
         ))}
+        {user.role !== 'admin' && sidebarFolders.length ? (
+          <>
+            <div className="nav-label employee-nav-label">Document library</div>
+            {sidebarFolders.map((folder) => (
+              <Link
+                key={folder._id}
+                href={`/files?folder=${folder._id}`}
+                className={`nav-item nav-folder ${folderId === folder._id ? 'active' : ''}`}
+                style={{ paddingInlineStart: 15 + Math.min(folder.depth || 0, 3) * 12 }}
+                title={folder.name}
+              >
+                <Icon name="folder" />
+                <span>{folder.name}</span>
+                {folder.count ? <span className="nav-folder-count">{folder.count}</span> : null}
+              </Link>
+            ))}
+          </>
+        ) : null}
         {user.role === 'admin' ? (
           <Link href="/files" className={`nav-item ${active === 'browse' ? 'active' : ''}`}>
             <Icon name="home" />

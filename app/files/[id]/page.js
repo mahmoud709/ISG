@@ -7,6 +7,7 @@ import { formatBytes, formatDateTime, fileKind, timeAgo, ACTION_LABEL, ACTION_IC
 import Shell from '../../../components/Shell';
 import Icon from '../../../components/icons';
 import Pager from '../../../components/Pager';
+import FilePreview from '../../../components/FilePreview';
 
 const TONE = {
   upload: { bg: '#eefaf3', fg: '#157a4a' },
@@ -42,9 +43,11 @@ export default async function FilePage({ params, searchParams }) {
       subtitle={`${crumbs.map((c) => c.name).join(' / ')}`}
       actions={
         <>
-          <a className="btn btn-primary" href={`/api/files/${file._id}/download`}>
-            <Icon name="download" size={16} /> Download
-          </a>
+          {downloadable ? (
+            <a className="btn btn-primary" href={'/api/files/' + file._id + '/download'}>
+              <Icon name="download" size={16} /> Download
+            </a>
+          ) : null}
           <Link className="btn btn-ghost" href={`/files?folder=${file.folderId}`}>
             Back to folder
           </Link>
@@ -122,7 +125,9 @@ export default async function FilePage({ params, searchParams }) {
           ) : null}
         </div>
 
-        <div className="card">
+        <div style={{ display: 'grid', gap: 16 }}>
+          <FilePreview fileId={file._id} fileName={file.name} />
+          <div className="card">
           <div className="card-head">
             <h3>File log</h3>
             <span className="meta">{trail.total} entries — newest first</span>
@@ -153,7 +158,8 @@ export default async function FilePage({ params, searchParams }) {
           ) : (
             <div className="empty">No activity recorded on this file</div>
           )}
-          <Pager page={trail.page} pages={trail.pages} total={trail.total} pageSize={trail.pageSize} basePath={`/files/${file._id}`} />
+          <Pager page={trail.page} pages={trail.pages} total={trail.total} pageSize={trail.pageSize} basePath={'/files/' + file._id} />
+          </div>
         </div>
       </div>
     </Shell>

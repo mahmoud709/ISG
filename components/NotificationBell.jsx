@@ -1,4 +1,4 @@
-﻿'use client';
+'use client';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
@@ -49,6 +49,7 @@ export default function NotificationBell({ unreadCount: initialUnread = 0, initi
   }, [open]);
 
   async function markRead(id) {
+    setLoading(true);
     const body = new URLSearchParams({ id });
     try {
       const response = await fetch('/api/notifications/read', {
@@ -63,10 +64,13 @@ export default function NotificationBell({ unreadCount: initialUnread = 0, initi
       setError('');
     } catch {
       setError('Could not update this notification. Try again.');
+    } finally {
+      setLoading(false);
     }
   }
 
   async function markAllRead() {
+    setLoading(true);
     try {
       const response = await fetch('/api/notifications/read-all', {
         method: 'POST',
@@ -79,9 +83,10 @@ export default function NotificationBell({ unreadCount: initialUnread = 0, initi
       setError('');
     } catch {
       setError('Could not update notifications. Try again.');
+    } finally {
+      setLoading(false);
     }
   }
-
   async function toggle() {
     const nextOpen = !open;
     setOpen(nextOpen);
@@ -107,7 +112,7 @@ export default function NotificationBell({ unreadCount: initialUnread = 0, initi
         title="Notifications"
         onClick={toggle}
       >
-        <Icon name="bell" size={17} />
+        {loading ? <span className="button-spinner" aria-hidden="true" /> : <Icon name="bell" size={17} />}
         {unread ? <span className="bell-dot">{unread > 99 ? '99+' : unread}</span> : null}
       </button>
 
@@ -118,7 +123,7 @@ export default function NotificationBell({ unreadCount: initialUnread = 0, initi
               <strong>Notifications</strong>
               <span>{unread ? `${unread} unread` : 'You are all caught up'}</span>
             </div>
-            {unread ? <button type="button" className="notification-text-button" onClick={markAllRead}>Mark all read</button> : null}
+            {unread ? <button type="button" className="notification-text-button" onClick={markAllRead}>{loading ? <span className="button-spinner" aria-hidden="true" /> : null}Mark all read</button> : null}
           </header>
 
           {error ? <div className="notification-popover-error" role="status">{error}</div> : null}
@@ -137,7 +142,7 @@ export default function NotificationBell({ unreadCount: initialUnread = 0, initi
                   {item.link && item.link.startsWith('/') ? (
                     <Link href={item.link} onClick={() => { if (!item.read) void markRead(item._id); }}>Open</Link>
                   ) : null}
-                  {!item.read ? <button type="button" onClick={() => markRead(item._id)} aria-label={`Mark ${item.title} as read`} title="Mark as read"><Icon name="check" size={15} /></button> : null}
+                  {!item.read ? <button type="button" onClick={() => markRead(item._id)} aria-label={`Mark ${item.title} as read`} title="Mark as read">{loading ? <span className="button-spinner" aria-hidden="true" /> : <Icon name="check" size={15} />}</button> : null}
                 </div>
               </article>
             ))}

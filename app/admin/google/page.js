@@ -15,6 +15,8 @@ export default async function GooglePage({ searchParams }) {
   const sp = (await searchParams) || {};
   const ok = sp.ok ? decodeURIComponent(String(sp.ok)) : null;
   const err = sp.err ? decodeURIComponent(String(sp.err)) : null;
+  const syncMessage = sp.sync ? String(sp.sync) : null;
+  const syncError = sp.syncError ? String(sp.syncError) : null;
   const [{ branding }, conn, driver] = await Promise.all([getSettings(), connection(), driverName()]);
   const configured = isConfigured();
   const cfg = googleConfig();
@@ -23,6 +25,8 @@ export default async function GooglePage({ searchParams }) {
     <Shell user={user} branding={branding} active="google" title="Connect Google Drive" subtitle="The company account holds the files. Employees never need a Google account.">
       {ok ? <div className="alert alert-ok">{ok}</div> : null}
       {err ? <div className="alert alert-error">{err}</div> : null}
+      {syncMessage ? <div className="alert alert-ok">{syncMessage}</div> : null}
+      {syncError ? <div className="alert alert-error">Drive sync failed: {syncError}</div> : null}
 
       <div className="grid" style={{ gridTemplateColumns: '1fr 1.3fr', alignItems: 'start' }}>
         <div style={{ display: 'grid', gap: 16 }}>
@@ -64,6 +68,15 @@ export default async function GooglePage({ searchParams }) {
                       <button className="btn btn-ghost btn-sm" type="submit">Back to local storage</button>
                     </form>
                   )}
+                  {conn.driveReadEnabled ? (
+                    <form action="/api/admin/drive/sync" method="post">
+                      <button className="btn btn-gold btn-sm" type="submit" disabled={driver !== 'drive'} title={driver !== 'drive' ? 'Switch storage to Drive first' : undefined}>
+                        <Icon name="cloud" size={15} /> Sync Drive now
+                      </button>
+                    </form>
+                  ) : (
+                    <a className="btn btn-gold btn-sm" href="/api/google/connect"><Icon name="link" size={15} /> Reconnect for Drive sync</a>
+                  )}
                   <form action="/api/google/disconnect" method="post">
                     <button className="btn btn-danger btn-sm" type="submit">Disconnect</button>
                   </form>
@@ -78,16 +91,23 @@ export default async function GooglePage({ searchParams }) {
             </div>
           </div>
 
+          {conn.connected && !conn.driveReadEnabled ? (
+            <div className="alert alert-error" style={{ margin: 0 }}>
+              Reconnect the company Google account to grant the read permission required for Drive sync. Google grants this permission across the connected account; the portal sync code only scans the App Files folder.
+            </div>
+          ) : null}
+
           <div className="card card-pad">
-            <h3 style={{ fontSize: 15, marginBottom: 8 }}>How upload works</h3>
+            <h3 style={{ fontSize: 15, marginBottom: 8 }}>How upload and sync work</h3>
             <p className="note">
               The server opens a short-lived upload session for one file, and the browser sends that file to Google
               directly. No file passes through the server, so there is no file-size limit and the app runs on Vercel,
               where a single request is capped at 4.5 MB.
             </p>
             <p className="note" style={{ marginTop: 8 }}>
-              Access level <En>drive.file</En> and the token is encrypted on the server with AES-256-GCM. Downloads use a short-lived signed link.
+              Portal uploads use <En>drive.file</En>. Drive sync also needs <En>drive.readonly</En>, which Google grants for the whole account; this app only scans the <b>App Files</b> folder. The token is encrypted on the server with AES-256-GCM. Google treats drive.readonly as a restricted OAuth scope; verification and a security assessment may be required before broad external use.
             </p>
+            <p className="note" style={{ marginTop: 8 }}>Files inside Drive folders sync daily from Vercel. On Hobby, the run can occur within an hour of its scheduled time; an administrator can also use <b>Sync Drive now</b>. Imported subfolders inherit their parent folder's permissions.</p>
           </div>
         </div>
 
