@@ -48,14 +48,13 @@ export default async function Shell({ user, branding, active, title, subtitle, a
             {sidebarFolders.map((folder) => (
               <Link
                 key={folder._id}
-                href={`/files?folder=${folder._id}`}
-                className={`nav-item nav-folder ${folderId === folder._id ? 'active' : ''}`}
+                href={`/files?folder=${encodeURIComponent(folder._id)}`}
+                className={`nav-item nav-folder ${folderId === folder._id ? 'active' : ''} ${folder.allowed ? '' : 'restricted'}`}
                 style={{ paddingInlineStart: 15 + Math.min(folder.depth || 0, 3) * 12 }}
                 title={folder.name}
               >
                 <Icon name="folder" />
-                <span>{folder.name}</span>
-                {folder.count ? <span className="nav-folder-count">{folder.count}</span> : null}
+                <span>{folder.name}</span><span className="nav-folder-meta">{!folder.allowed ? <Icon name="lockSmall" className="nav-folder-lock" size={12} /> : null}{folder.count ? <span className="nav-folder-count">{folder.count}</span> : null}</span>
               </Link>
             ))}
           </>

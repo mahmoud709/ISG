@@ -61,15 +61,22 @@ export default async function FilesPage({ searchParams }) {
   const subFolders = (recent ? [] : tree.folders.filter((item) => (item.parentId || null) === (folder?._id || null)))
     .sort(sortByName)
     .filter((item) => canView(user, item._id, tree) || !navigationIds.has(item._id));
-  const sidebarIds = new Set(visible);
-  const sidebarFolders = tree.folders
-    .filter((item) => sidebarIds.has(item._id))
-    .sort((a, b) => a.name.localeCompare(b.name, 'en'))
-    .map((item) => ({
-      _id: item._id,
-      name: item.name,
-      depth: Math.max(0, breadcrumb(tree, item._id).length - 1),
-    }));
+  const sidebarFolders = [];
+  const addSidebarChildren = (parentId, depth) => {
+    const children = tree.folders
+      .filter((item) => (item.parentId || null) === (parentId || null))
+      .sort(sortByName);
+    for (const item of children) {
+      sidebarFolders.push({
+        _id: item._id,
+        name: item.name,
+        depth,
+        allowed: canView(user, item._id, tree),
+      });
+      addSidebarChildren(item._id, depth + 1);
+    }
+  };
+  addSidebarChildren(null, 0);
 
   const filesPromise = recent
     ? listFiles({ folderIds: visible, q, limit: 25 })
@@ -164,6 +171,7 @@ export default async function FilesPage({ searchParams }) {
         <main className="employee-library">
           <div className="employee-library-head">
             <div className="employee-location">
+              {folder ? <Link className="employee-back btn btn-ghost btn-sm" href={folder.parentId ? '/files?folder=' + encodeURIComponent(folder.parentId) : '/files'} aria-label="Back to parent folder"><Icon name="chevronLeft" size={15} /> Back</Link> : null}
               <span className="employee-folder-icon"><Icon name="folder" size={17} /></span>
               <div>
                 <strong>{folder?.name || (recent ? 'Recent files' : 'Document Library')}</strong>
@@ -178,7 +186,9 @@ export default async function FilesPage({ searchParams }) {
               <button className="btn btn-ghost btn-sm" type="submit">Search</button>
             </form>
           </div>
-          {canPut ? <div className="employee-upload"><UploadBox folderId={folder._id} directUpload={storageDriver === 'drive'} compact /></div> : null}
+          {canPut
+            ? <div className="employee-upload"><UploadBox folderId={folder._id} directUpload={storageDriver === 'drive'} compact /></div>
+            : folder ? <div className="employee-upload-denied" role="status">File upload is unavailable in this folder. Ask your administrator to grant you Upload + download access.</div> : null}
           <EmployeeFileTable files={tableFiles} folders={tableFolders} lastActs={lastActs} folderId={folderId} isRecent={recent} canManageFolder={folder ? canManage(user, folder._id, tree) : user.role === 'admin'} canUploadFolder={canPut} />
         </main>
       </div>

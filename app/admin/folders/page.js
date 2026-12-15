@@ -1,4 +1,4 @@
-import Link from 'next/link';
+﻿import Link from 'next/link';
 import { adminUser } from '../../../lib/guard';
 import { getSettings, loadTree, fileCounts } from '../../../lib/repo';
 import { folderPath, rollupCounts } from '../../../lib/permissions';
@@ -6,6 +6,7 @@ import { formatBytes } from '../../../lib/format';
 import Shell from '../../../components/Shell';
 import Icon from '../../../components/icons';
 import FormGuard from '../../../components/FormGuard';
+import RenameFolderButton from '../../../components/RenameFolderButton';
 
 function Rows({ tree, counts, parentId, depth = 0 }) {
   const items = tree.folders.filter((f) => (f.parentId || null) === (parentId || null));
@@ -32,6 +33,7 @@ function Rows({ tree, counts, parentId, depth = 0 }) {
           <td style={{ textAlign: 'left' }}>
             <div style={{ display: 'flex', gap: 6, justifyContent: 'flex-end' }}>
               <Link href={`/admin/folders/${folder._id}`} className="btn btn-ghost btn-sm"><Icon name="shield" size={14} /> Permissions</Link>
+              <RenameFolderButton folderId={folder._id} name={folder.name} />
               <form action="/api/admin/folders" method="post">
                 <input type="hidden" name="action" value="delete" />
                 <input type="hidden" name="folderId" value={folder._id} />
@@ -61,6 +63,15 @@ export default async function FoldersPage({ searchParams }) {
       <FormGuard />
       {ok ? <div className="alert alert-ok">{ok}</div> : null}
       {err ? <div className="alert alert-error">{err}</div> : null}
+
+      <div className="card card-pad" style={{ marginBottom: 16 }}>
+        <h3 style={{ fontSize: 15, marginBottom: 14 }}>Start with the standard document library</h3>
+        <p className="note" style={{ marginTop: 0, marginBottom: 12 }}>Create the nine department folders from the workspace design. Existing root folders with these names are skipped.</p>
+        <form action="/api/admin/folders" method="post">
+          <input type="hidden" name="action" value="create-standard" />
+          <button className="btn btn-primary" type="submit"><Icon name="folder" size={15} /> Create standard folders</button>
+        </form>
+      </div>
 
       <div className="card card-pad" style={{ marginBottom: 16 }}>
         <h3 style={{ fontSize: 15, marginBottom: 14 }}>New folder</h3>
@@ -95,7 +106,7 @@ export default async function FoldersPage({ searchParams }) {
           <tbody>
             <Rows tree={tree} counts={counts} parentId={null} />
             {!tree.folders.length ? (
-              <tr><td colSpan={5}><div className="empty">No folders yet. Start by creating Projects or Human Resources.</div></td></tr>
+              <tr><td colSpan={5}><div className="empty">No folders yet. Create the standard library or add your own folders.</div></td></tr>
             ) : null}
           </tbody>
         </table></div>
@@ -103,4 +114,3 @@ export default async function FoldersPage({ searchParams }) {
     </Shell>
   );
 }
-

@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import Icon from './icons';
+import RenameFolderButton from './RenameFolderButton';
 import { fileKind, formatBytes, formatDate, timeAgo, ACTION_LABEL } from '../lib/format';
 
 const CLIPBOARD_KEY = 'isg-workspace-clipboard';
@@ -153,7 +154,7 @@ export default function EmployeeFileTable({
   }
 
   function folderMenuItem(folder) {
-    return { id: folder._id, name: folder.name, kind: 'folder', canCopy: folder.canManage, canCut: folder.canManage, canPaste: clipboard?.kind === 'file' ? folder.canUpload : folder.canManage };
+    return { id: folder._id, name: folder.name, kind: 'folder', canManage: folder.canManage, canCopy: folder.canManage, canCut: folder.canManage, canPaste: clipboard?.kind === 'file' ? folder.canUpload : folder.canManage };
   }
 
   function fileMenuItem(file) {
@@ -201,7 +202,7 @@ export default function EmployeeFileTable({
               return (
                 <tr key={`folder-${folder._id}`} onContextMenu={(event) => showContext(event, menuItemForFolder)} onDoubleClick={() => openFolder(folder._id)} className={clipboard?.kind === 'folder' && clipboard.id === folder._id && clipboard.action === 'cut' ? 'employee-cut-row' : ''}>
                   <td>
-                    <button className="employee-name-cell employee-folder-open" type="button" onClick={() => setMessage(`Selected folder: ${folder.name}`)} aria-label={`Select folder ${folder.name}; double-click to open`}>
+                    <button className="employee-name-cell employee-folder-open" type="button" onClick={() => openFolder(folder._id)} aria-label={`Open folder ${folder.name}`}>
                       <span className="employee-file-type folder"><Icon name="folder" size={15} /></span>
                       <span>{folder.name}<small>{folder.description || 'Folder'}</small></span>
                     </button>
@@ -248,6 +249,7 @@ export default function EmployeeFileTable({
         <div className="employee-context-menu" style={{ left: contextMenu.x, top: contextMenu.y }} role="menu" onClick={(event) => event.stopPropagation()} onContextMenu={(event) => event.preventDefault()}>
           {menuItem ? <div className="employee-context-heading">{menuItem.name}</div> : <div className="employee-context-heading">{folderId ? 'This folder' : 'Workspace'}</div>}
           {menuItem?.kind === 'folder' ? <button type="button" role="menuitem" onClick={() => { openFolder(menuItem.id); setContextMenu(null); }}><Icon name="folder" size={15} /> Open folder</button> : null}
+          {menuItem?.kind === 'folder' && menuItem.canManage ? <RenameFolderButton folderId={menuItem.id} name={menuItem.name} className="context-menu-button" onStart={() => setContextMenu(null)} /> : null}
           {menuItem?.kind === 'file' ? <Link role="menuitem" href={`/files/${menuItem.id}`} onClick={() => setContextMenu(null)}><Icon name="files" size={15} /> File details</Link> : null}
           {menuItem?.canCopy ? <button type="button" role="menuitem" onClick={() => setClipboardItem('copy', menuItem)}><Icon name="files" size={15} /> Copy</button> : null}
           {menuItem?.canCut ? <button type="button" role="menuitem" onClick={() => setClipboardItem('cut', menuItem)}><Icon name="files" size={15} /> Cut</button> : null}

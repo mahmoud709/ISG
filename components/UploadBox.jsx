@@ -46,14 +46,21 @@ export default function UploadBox({ folderId, directUpload = false, compact = fa
     const uploaded = await new Promise((resolve, reject) => {
       const xhr = new XMLHttpRequest();
       xhr.open('PUT', uploadUrl);
-      xhr.setRequestHeader('Content-Type', file.type || 'application/octet-stream');
+      xhr.timeout = 120000;
       xhr.upload.onprogress = (event) => {
         if (event.lengthComputable) onProgress(Math.min(100, Math.round((event.loaded / event.total) * 100)));
       };
-      xhr.onload = () => (xhr.status >= 200 && xhr.status < 300
-        ? resolve(JSON.parse(xhr.responseText || '{}'))
-        : reject(new Error(`Google rejected the file (${xhr.status})`)));
-      xhr.onerror = () => reject(new Error('Could not connect to Google'));
+      xhr.onload = () => {
+        if (xhr.status >= 200 && xhr.status < 300) {
+          try { resolve(JSON.parse(xhr.responseText || '{}')); }
+          catch { reject(new Error('Google Drive returned an unreadable upload response.')); }
+          return;
+        }
+        const detail = (xhr.responseText || xhr.statusText || 'unknown response').slice(0, 240);
+        reject(new Error('Google Drive upload failed (' + xhr.status + '): ' + detail));
+      };
+      xhr.onerror = () => reject(new Error('The browser could not reach Google Drive. Check your network or browser extensions, then retry.'));
+      xhr.ontimeout = () => reject(new Error('Google Drive upload timed out. Check your connection and retry.'));
       xhr.send(file);
     });
 

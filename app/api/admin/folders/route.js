@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import { checkFolderName } from '../../../../lib/validate';
 import { requireAdmin } from '../../../../lib/auth';
-import { createFolder, deleteFolders, listFiles, listPermissions, updateFolder, logActivity, getFolder } from '../../../../lib/repo';
+import { createFolder, deleteFolders, listFiles, listPermissions, updateFolder, logActivity, getFolder, listFolders } from '../../../../lib/repo';
 import { descendantIds } from '../../../../lib/permissions';
 import { loadTree } from '../../../../lib/repo';
 import { getStorage } from '../../../../lib/storage';
@@ -23,6 +23,46 @@ export async function POST(req) {
   const form = await req.formData();
   const action = String(form.get('action') || '');
 
+  if (action === 'create-standard') {
+    const standardNames = [
+      '01 Projects Management',
+      '02 Engineering',
+      '03 Construction Management',
+      '04 Procurement & Contracts',
+      '05 Finance',
+      '06 HR & Administration',
+      '07 HSE & Quality',
+      '08 SharePoint & Transfer',
+      '09 General Documents',
+    ];
+    const existingRoots = new Set((await listFolders())
+      .filter((folder) => !folder.parentId)
+      .map((folder) => folder.name.trim().toLocaleLowerCase()));
+    const storage = await getStorage();
+    const createdNames = [];
+
+    for (const name of standardNames) {
+      if (existingRoots.has(name.toLocaleLowerCase())) continue;
+      const folder = await createFolder({ name, parentId: null, createdAt: new Date() });
+      let driveKey = null;
+      try {
+        if (storage.driver === 'drive') {
+          driveKey = await storage.createFolder(folder);
+          await updateFolder(folder._id, { driveKey });
+        }
+        await logActivity({ folderId: folder._id, actor: admin, action: 'folder_create', detail: name });
+        existingRoots.add(name.toLocaleLowerCase());
+        createdNames.push(name);
+      } catch (err) {
+        if (driveKey) await storage.removeFolder(driveKey).catch(() => {});
+        await deleteFolders([folder._id]).catch(() => {});
+        console.error('standard folder creation failed', err);
+        return back(req, { err: `Created ${createdNames.length} folder(s); failed to create "${name}". Check Google Drive and retry.` });
+      }
+    }
+
+    return back(req, { ok: createdNames.length ? `Created ${createdNames.length} standard folders` : 'All standard folders already exist' });
+  }
   if (action === 'create') {
     const name = String(form.get('name') || '').trim();
     const parentId = String(form.get('parentId') || '') || null;
