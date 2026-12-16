@@ -13,6 +13,17 @@ const MAX_ROWS = 1000, MAX_COLUMNS = 40, MAX_SHEETS = 20;
 function json(body, status = 200) {
   return Response.json(body, { status, headers: { 'Cache-Control': 'private, no-store', 'X-Content-Type-Options': 'nosniff' } });
 }
+async function closePreviewStream(stream) {
+  if (typeof stream?.cancel === 'function') {
+    try {
+      await stream.cancel();
+    } catch (error) {
+      console.error('pdf preview probe stream cleanup failed', error);
+    }
+    return;
+  }
+  stream?.destroy?.();
+}
 async function readLimited(stream, limit) {
   const chunks = []; let size = 0;
   for await (const chunk of stream) {
@@ -23,7 +34,7 @@ async function readLimited(stream, limit) {
   }
   return Buffer.concat(chunks, size);
 }
-export async function GET(_request, { params }) {
+export async function GET(request, { params }) {
   let stage = 'auth';
   let activeStorageDriver = null;
   try {
@@ -46,11 +57,17 @@ export async function GET(_request, { params }) {
     activeStorageDriver = storage.driver;
     stage = 'download';
     const { stream } = await storage.download(file.key);
-    if (isPdf) return new Response(stream?.getReader ? stream : Readable.toWeb(stream), { headers: {
-      'Content-Type': 'application/pdf',
-      'Content-Disposition': `inline; filename*=UTF-8''${encodeURIComponent(file.name)}`,
-      'Cache-Control': 'private, no-store', 'X-Content-Type-Options': 'nosniff',
-    } });
+    if (isPdf) {
+      if (new URL(request.url).searchParams.get('probe') === '1') {
+        await closePreviewStream(stream);
+        return json({ type: 'pdf' });
+      }
+      return new Response(stream?.getReader ? stream : Readable.toWeb(stream), { headers: {
+        'Content-Type': 'application/pdf',
+        'Content-Disposition': `inline; filename*=UTF-8''${encodeURIComponent(file.name)}`,
+        'Cache-Control': 'private, no-store', 'X-Content-Type-Options': 'nosniff',
+      } });
+    }
     if (Number(file.size) > MAX_OFFICE_BYTES) return json({ error: 'PREVIEW_TOO_LARGE' }, 413);
     stage = 'parse';
     const buffer = await readLimited(stream, MAX_OFFICE_BYTES);

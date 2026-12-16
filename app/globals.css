@@ -351,6 +351,8 @@ tbody tr:hover { background: #fbfcfe; }
 }
 .dropzone.drag { border-color: var(--gold); background: #fffaf0; color: #8a6a1c; }
 .dropzone strong { color: var(--navy); display: block; margin-bottom: 3px; font-size: 14.5px; }
+.upload-actions { display: flex; justify-content: center; gap: 8px; flex-wrap: wrap; margin-top: 12px; }
+.upload-queue { margin-top: 10px; font-size: 12px; color: var(--muted); }
 
 .steps { counter-reset: s; display: grid; gap: 14px; }
 .step { display: flex; gap: 13px; }

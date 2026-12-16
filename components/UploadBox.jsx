@@ -3,13 +3,47 @@
 import { useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 
+function relativeDirectoryFor(file) {
+  const relativePath = String(file.webkitRelativePath || '');
+  return relativePath.split('/').slice(0, -1).join('/');
+}
+
+function readDirectoryEntries(reader) {
+  return new Promise((resolve, reject) => {
+    const entries = [];
+    const readNext = () => reader.readEntries((batch) => {
+      if (!batch.length) {
+        resolve(entries);
+        return;
+      }
+      entries.push(...batch);
+      readNext();
+    }, reject);
+    readNext();
+  });
+}
+
+async function readDroppedEntry(entry, parents = []) {
+  if (entry.isFile) {
+    const file = await new Promise((resolve, reject) => entry.file(resolve, reject));
+    return [{ file, relativeDirectory: parents.join('/') }];
+  }
+  if (!entry.isDirectory) return [];
+
+  const children = await readDirectoryEntries(entry.createReader());
+  const nested = await Promise.all(children.map((child) => readDroppedEntry(child, [...parents, entry.name])));
+  return nested.flat();
+}
+
 export default function UploadBox({ folderId, directUpload = false, compact = false }) {
   const [busy, setBusy] = useState(false);
   const [progress, setProgress] = useState(0);
   const [uploadPosition, setUploadPosition] = useState({ current: 0, total: 0 });
   const [message, setMessage] = useState(null);
   const [drag, setDrag] = useState(false);
+  const [queuedItems, setQueuedItems] = useState([]);
   const inputRef = useRef(null);
+  const folderInputRef = useRef(null);
   const router = useRouter();
 
   useEffect(() => {
@@ -18,10 +52,16 @@ export default function UploadBox({ folderId, directUpload = false, compact = fa
     return () => window.removeEventListener('isg:choose-upload', choose);
   }, [busy]);
 
-  function uploadViaServer(file, onProgress) {
+  useEffect(() => {
+    folderInputRef.current?.setAttribute('webkitdirectory', '');
+    folderInputRef.current?.setAttribute('directory', '');
+  }, []);
+
+  function uploadViaServer(file, relativeDirectory, onProgress) {
     return new Promise((resolve, reject) => {
       const form = new FormData();
       form.append('folderId', folderId);
+      form.append('relativeDirectory', relativeDirectory);
       form.append('file', file);
       const xhr = new XMLHttpRequest();
       xhr.open('POST', '/api/upload');
@@ -34,18 +74,18 @@ export default function UploadBox({ folderId, directUpload = false, compact = fa
     });
   }
 
-  async function uploadDirectToDrive(file, onProgress) {
+  async function uploadDirectToDrive(file, relativeDirectory, onProgress) {
     if (!file.size) throw new Error('Empty files cannot be uploaded.');
 
     const sessionRes = await fetch('/api/drive/session', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ folderId, name: file.name, mimeType: file.type, size: file.size }),
+      body: JSON.stringify({ folderId, name: file.name, mimeType: file.type, size: file.size, relativeDirectory }),
     });
     const sessionBody = await sessionRes.json().catch(() => ({}));
     if (!sessionRes.ok) throw new Error(sessionBody.detail || sessionBody.error || 'Could not prepare the upload');
-    const { uploadToken, chunkSize } = sessionBody;
-    if (!uploadToken || !Number.isSafeInteger(chunkSize) || chunkSize <= 0) throw new Error('The server returned an invalid upload session.');
+    const { uploadToken, chunkSize, folderId: targetFolderId } = sessionBody;
+    if (!uploadToken || !targetFolderId || !Number.isSafeInteger(chunkSize) || chunkSize <= 0) throw new Error('The server returned an invalid upload session.');
 
     let uploaded = null;
     for (let start = 0; start < file.size; start += chunkSize) {
@@ -91,7 +131,7 @@ export default function UploadBox({ folderId, directUpload = false, compact = fa
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
-        folderId,
+        folderId: targetFolderId,
         driveFileId: uploaded.id,
         name: uploaded.name || file.name,
         mimeType: file.type,
@@ -102,43 +142,91 @@ export default function UploadBox({ folderId, directUpload = false, compact = fa
     if (!doneRes.ok) throw new Error(doneBody.error || 'The file was uploaded but its record could not be saved.');
   }
 
-  async function send(fileList) {
-    const files = Array.from(fileList || []);
-    if (!files.length || busy) return;
+  function enqueue(fileList) {
+    const items = Array.from(fileList || []).map((item) => item?.file
+      ? item
+      : { file: item, relativeDirectory: relativeDirectoryFor(item) });
+    if (!items.length || busy) return;
 
+    setQueuedItems((current) => [...current, ...items]);
+    setMessage(null);
+  }
+
+  async function send() {
+    if (!queuedItems.length || busy) return;
+
+    const items = queuedItems;
     setBusy(true);
     setMessage(null);
     setProgress(0);
-    setUploadPosition({ current: 0, total: files.length });
-    const totalBytes = files.reduce((sum, file) => sum + file.size, 0);
+    setUploadPosition({ current: 0, total: items.length });
+    const totalBytes = items.reduce((sum, item) => sum + item.file.size, 0);
     let completedBytes = 0;
+    let completedCount = 0;
 
     try {
-      for (const [index, file] of files.entries()) {
-        setUploadPosition({ current: index + 1, total: files.length });
+      for (const [index, item] of items.entries()) {
+        const { file, relativeDirectory } = item;
+        setUploadPosition({ current: index + 1, total: items.length });
         const updateFileProgress = (filePercent) => {
           const overall = totalBytes
             ? Math.round(((completedBytes + file.size * filePercent / 100) / totalBytes) * 100)
-            : Math.round(((index + filePercent / 100) / files.length) * 100);
+            : Math.round(((index + filePercent / 100) / items.length) * 100);
           setProgress(Math.min(100, overall));
         };
-        if (directUpload) await uploadDirectToDrive(file, updateFileProgress);
-        else await uploadViaServer(file, updateFileProgress);
+        if (directUpload) await uploadDirectToDrive(file, relativeDirectory, updateFileProgress);
+        else await uploadViaServer(file, relativeDirectory, updateFileProgress);
         completedBytes += file.size;
+        completedCount += 1;
+        setQueuedItems((current) => current.slice(1));
         setProgress(totalBytes
           ? Math.round((completedBytes / totalBytes) * 100)
-          : Math.round(((index + 1) / files.length) * 100));
+          : Math.round(((index + 1) / items.length) * 100));
       }
       setProgress(100);
-      setMessage({ ok: true, text: `${files.length} file(s) uploaded` });
-      if (inputRef.current) inputRef.current.value = '';
-      router.refresh();
+      setMessage({ ok: true, text: `${items.length} file(s) uploaded` });
     } catch (err) {
-      setMessage({ ok: false, text: String(err.message || 'Upload failed') });
+      let detail = String(err.message || 'Upload failed');
+      try {
+        const body = JSON.parse(detail);
+        detail = body.detail || body.error || detail;
+      } catch {}
+      setMessage({
+        ok: false,
+        text: completedCount
+          ? `${completedCount} file(s) uploaded; the remaining files are still queued. ${detail}`
+          : detail,
+      });
     } finally {
       setBusy(false);
+      if (completedCount) router.refresh();
     }
   }
+
+  async function handleDrop(event) {
+    event.preventDefault();
+    setDrag(false);
+    if (busy) return;
+
+    const entries = Array.from(event.dataTransfer.items || [])
+      .map((item) => item.webkitGetAsEntry?.())
+      .filter(Boolean);
+    if (!entries.length) {
+      enqueue(event.dataTransfer.files);
+      return;
+    }
+
+    try {
+      const dropped = await Promise.all(entries.map((entry) => readDroppedEntry(entry)));
+      enqueue(dropped.flat());
+    } catch (error) {
+      setMessage({ ok: false, text: String(error.message || 'Could not read the dropped files or folder.') });
+    }
+  }
+
+  const queuedFolderNames = Array.from(new Set(queuedItems
+    .map((item) => String(item.relativeDirectory || '').split('/')[0])
+    .filter(Boolean)));
 
   return (
     <div>
@@ -149,18 +237,38 @@ export default function UploadBox({ folderId, directUpload = false, compact = fa
           if (!busy) setDrag(true);
         }}
         onDragLeave={() => setDrag(false)}
-        onDrop={(event) => {
-          event.preventDefault();
-          setDrag(false);
-          if (!busy) send(event.dataTransfer.files);
-        }}
+        onDrop={handleDrop}
         onClick={() => { if (!busy) inputRef.current?.click(); }}
         style={{ cursor: busy ? 'progress' : 'pointer' }}
         aria-busy={busy}
       >
-        <input ref={inputRef} type="file" multiple hidden disabled={busy} onChange={(event) => send(event.target.files)} />
-        <strong>{busy ? `Uploading file ${uploadPosition.current} of ${uploadPosition.total} - ${progress}%` : 'Drag files here, or click to choose'}</strong>
-        {compact ? 'You can select more than one file at a time' : directUpload ? 'Secure upload to Google Drive with progress shown' : 'PDF, Word, Excel, images, CAD files'}
+        <input ref={inputRef} type="file" multiple hidden disabled={busy} onChange={(event) => { enqueue(event.target.files); event.target.value = ''; }} />
+        <input ref={folderInputRef} type="file" multiple hidden disabled={busy} onChange={(event) => { enqueue(event.target.files); event.target.value = ''; }} />
+        <strong>{busy ? `Uploading file ${uploadPosition.current} of ${uploadPosition.total} - ${progress}%` : 'Add files and folders to upload'}</strong>
+        <div>
+          {compact
+            ? 'Add files and folders to the queue. Add folders repeatedly; nested structure is preserved.'
+            : directUpload
+              ? 'Secure upload to Google Drive with progress shown'
+              : 'PDF, Word, Excel, images, CAD files'}
+        </div>
+        {!busy ? (
+          <div className="upload-actions">
+            <button type="button" className="btn btn-ghost btn-sm" onClick={(event) => { event.stopPropagation(); inputRef.current?.click(); }}>Add files</button>
+            <button type="button" className="btn btn-ghost btn-sm" onClick={(event) => { event.stopPropagation(); folderInputRef.current?.click(); }}>Add folder</button>
+            <button type="button" className="btn btn-primary btn-sm" disabled={!queuedItems.length} onClick={(event) => { event.stopPropagation(); send(); }}>
+              Upload {queuedItems.length ? `${queuedItems.length} file(s)` : 'selection'}
+            </button>
+            {queuedItems.length ? (
+              <button type="button" className="btn btn-ghost btn-sm" onClick={(event) => { event.stopPropagation(); setQueuedItems([]); setMessage(null); }}>Clear queue</button>
+            ) : null}
+          </div>
+        ) : null}
+        {queuedItems.length ? (
+          <div className="upload-queue" aria-live="polite">
+            {queuedItems.length} file(s) queued{queuedFolderNames.length ? ` from ${queuedFolderNames.length} folder(s)` : ''}
+          </div>
+        ) : null}
         {busy ? (
           <div
             className="bar"

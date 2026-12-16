@@ -3,8 +3,9 @@ import { getSessionUser } from '../../../../lib/auth';
 import { getFolder, loadTree } from '../../../../lib/repo';
 import { canUpload } from '../../../../lib/permissions';
 import { createUploadSession } from '../../../../lib/storage/drive';
-import { driverName } from '../../../../lib/storage';
+import { driverName, getStorage } from '../../../../lib/storage';
 import { sealDriveUploadSession } from '../../../../lib/drive-upload-session';
+import { resolveUploadFolderPath } from '../../../../lib/upload-folders';
 
 export async function POST(req) {
   const user = await getSessionUser();
@@ -15,6 +16,7 @@ export async function POST(req) {
   const folderId = String(body.folderId || '');
   const name = String(body.name || 'file');
   const mimeType = String(body.mimeType || 'application/octet-stream');
+  const relativeDirectory = String(body.relativeDirectory || '');
   const size = Number(body.size);
 
   const tree = await loadTree();
@@ -24,11 +26,16 @@ export async function POST(req) {
   if (!canUpload(user, folderId, tree)) return NextResponse.json({ error: 'NO_PERMISSION' }, { status: 403 });
 
   try {
-    const { uploadUrl } = await createUploadSession({ folder, name, mimeType, size });
-    const uploadToken = sealDriveUploadSession({ uploadUrl, userId: String(user._id), folderId, name, mimeType, size, exp: Date.now() + 30 * 60 * 1000 });
-    return NextResponse.json({ uploadToken, chunkSize: 4 * 1024 * 1024 });
+    const storage = await getStorage();
+    const targetFolder = await resolveUploadFolderPath({ baseFolder: folder, relativeDirectory, user, storage });
+    const { uploadUrl } = await createUploadSession({ folder: targetFolder, name, mimeType, size });
+    const uploadToken = sealDriveUploadSession({ uploadUrl, userId: String(user._id), folderId: targetFolder._id, name, mimeType, size, exp: Date.now() + 30 * 60 * 1000 });
+    return NextResponse.json({ uploadToken, chunkSize: 4 * 1024 * 1024, folderId: targetFolder._id });
   } catch (err) {
     console.error('drive session failed', err);
-    return NextResponse.json({ error: 'SESSION_FAILED', detail: String(err.message || err) }, { status: 502 });
+    return NextResponse.json({
+      error: err.code || 'SESSION_FAILED',
+      detail: err.code || String(err.message || err),
+    }, { status: err.status || 502 });
   }
 }
