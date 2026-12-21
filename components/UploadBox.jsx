@@ -26,15 +26,35 @@ function readDirectoryEntries(reader) {
 async function readDroppedEntry(entry, parents = []) {
   if (entry.isFile) {
     const file = await new Promise((resolve, reject) => entry.file(resolve, reject));
-    return [{ file, relativeDirectory: parents.join('/') }];
+    return { items: [{ file, relativeDirectory: parents.join('/') }], directories: [] };
   }
-  if (!entry.isDirectory) return [];
+  if (!entry.isDirectory) return { items: [], directories: [] };
 
+  const currentPath = [...parents, entry.name];
   const children = await readDirectoryEntries(entry.createReader());
-  const nested = await Promise.all(children.map((child) => readDroppedEntry(child, [...parents, entry.name])));
-  return nested.flat();
+  const nested = await Promise.all(children.map((child) => readDroppedEntry(child, currentPath)));
+  return {
+    items: nested.flatMap((result) => result.items),
+    directories: [currentPath.join('/'), ...nested.flatMap((result) => result.directories)],
+  };
 }
 
+async function readDirectoryHandle(handle, parents = []) {
+  const currentPath = [...parents, handle.name];
+  const relativeDirectory = currentPath.join('/');
+  const items = [];
+  const directories = [relativeDirectory];
+  for await (const child of handle.values()) {
+    if (child.kind === 'file') {
+      items.push({ file: await child.getFile(), relativeDirectory });
+    } else if (child.kind === 'directory') {
+      const nested = await readDirectoryHandle(child, currentPath);
+      items.push(...nested.items);
+      directories.push(...nested.directories);
+    }
+  }
+  return { items, directories };
+}
 export default function UploadBox({ folderId, directUpload = false, compact = false, onActivityChange }) {
   const [busy, setBusy] = useState(false);
   const [progress, setProgress] = useState(0);
@@ -42,13 +62,14 @@ export default function UploadBox({ folderId, directUpload = false, compact = fa
   const [message, setMessage] = useState(null);
   const [drag, setDrag] = useState(false);
   const [queuedItems, setQueuedItems] = useState([]);
+  const [queuedDirectories, setQueuedDirectories] = useState([]);
   const inputRef = useRef(null);
   const folderInputRef = useRef(null);
   const router = useRouter();
 
   useEffect(() => {
-    onActivityChange?.({ busy, hasQueuedItems: queuedItems.length > 0 });
-  }, [busy, onActivityChange, queuedItems.length]);
+    onActivityChange?.({ busy, hasQueuedItems: queuedItems.length > 0 || queuedDirectories.length > 0 });
+  }, [busy, onActivityChange, queuedItems.length, queuedDirectories.length]);
 
   useEffect(() => {
     const choose = () => { if (!busy) inputRef.current?.click(); };
@@ -57,9 +78,34 @@ export default function UploadBox({ folderId, directUpload = false, compact = fa
   }, [busy]);
 
   useEffect(() => {
-    folderInputRef.current?.setAttribute('webkitdirectory', '');
-    folderInputRef.current?.setAttribute('directory', '');
+    const input = folderInputRef.current;
+    if (!input) return;
+    input.setAttribute('webkitdirectory', '');
+    input.setAttribute('directory', '');
   }, []);
+
+  async function chooseFolder(event) {
+    event.stopPropagation();
+    if (busy) return;
+
+    if (typeof window.showDirectoryPicker === 'function') {
+      try {
+        const directory = await window.showDirectoryPicker({ mode: 'read' });
+        const selection = await readDirectoryHandle(directory);
+        enqueue(selection.items, selection.directories);
+      } catch (error) {
+        if (error?.name !== 'AbortError') setMessage({ ok: false, text: String(error.message || 'Could not read this folder.') });
+      }
+      return;
+    }
+
+    const input = folderInputRef.current;
+    if (!input) return;
+    input.setAttribute('webkitdirectory', '');
+    input.setAttribute('directory', '');
+    input.multiple = true;
+    input.click();
+  }
 
   function uploadViaServer(file, relativeDirectory, onProgress) {
     return new Promise((resolve, reject) => {
@@ -146,20 +192,31 @@ export default function UploadBox({ folderId, directUpload = false, compact = fa
     if (!doneRes.ok) throw new Error(doneBody.error || 'The file was uploaded but its record could not be saved.');
   }
 
-  function enqueue(fileList) {
+  function enqueue(fileList, directories = []) {
     const items = Array.from(fileList || []).map((item) => item?.file
       ? item
       : { file: item, relativeDirectory: relativeDirectoryFor(item) });
-    if (!items.length || busy) return;
+    if ((!items.length && !directories.length) || busy) return;
 
+    const allDirectories = new Set();
+    for (const path of [...directories, ...items.map((item) => item.relativeDirectory)]) {
+      const parts = String(path || '').split('/').filter(Boolean);
+      let current = '';
+      for (const part of parts) {
+        current = current ? `${current}/${part}` : part;
+        allDirectories.add(current);
+      }
+    }
     setQueuedItems((current) => [...current, ...items]);
+    setQueuedDirectories((current) => Array.from(new Set([...current, ...allDirectories])));
     setMessage(null);
   }
 
   async function send() {
-    if (!queuedItems.length || busy) return;
+    if ((!queuedItems.length && !queuedDirectories.length) || busy) return;
 
     const items = queuedItems;
+    const directories = queuedDirectories;
     setBusy(true);
     setMessage(null);
     setProgress(0);
@@ -169,6 +226,16 @@ export default function UploadBox({ folderId, directUpload = false, compact = fa
     let completedCount = 0;
 
     try {
+      if (directories.length) {
+        const response = await fetch('/api/upload/directories', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ folderId, relativeDirectories: directories }),
+        });
+        const result = await response.json().catch(() => ({}));
+        if (!response.ok) throw new Error(result.error || 'Could not create the selected folders.');
+      }
+
       for (const [index, item] of items.entries()) {
         const { file, relativeDirectory } = item;
         setUploadPosition({ current: index + 1, total: items.length });
@@ -188,7 +255,8 @@ export default function UploadBox({ folderId, directUpload = false, compact = fa
           : Math.round(((index + 1) / items.length) * 100));
       }
       setProgress(100);
-      setMessage({ ok: true, text: `${items.length} file(s) uploaded` });
+      setQueuedDirectories([]);
+      setMessage({ ok: true, text: items.length ? `${items.length} file(s) uploaded and ${directories.length} folder(s) created or confirmed` : `${directories.length} folder(s) created or confirmed` });
     } catch (err) {
       let detail = String(err.message || 'Upload failed');
       try {
@@ -198,12 +266,12 @@ export default function UploadBox({ folderId, directUpload = false, compact = fa
       setMessage({
         ok: false,
         text: completedCount
-          ? `${completedCount} file(s) uploaded; the remaining files are still queued. ${detail}`
+          ? `${completedCount} file(s) uploaded; the remaining files and folders are still queued. ${detail}`
           : detail,
       });
     } finally {
       setBusy(false);
-      if (completedCount) router.refresh();
+      if (completedCount || directories.length) router.refresh();
     }
   }
 
@@ -222,16 +290,16 @@ export default function UploadBox({ folderId, directUpload = false, compact = fa
 
     try {
       const dropped = await Promise.all(entries.map((entry) => readDroppedEntry(entry)));
-      enqueue(dropped.flat());
+      enqueue(dropped.flatMap((result) => result.items), dropped.flatMap((result) => result.directories));
     } catch (error) {
       setMessage({ ok: false, text: String(error.message || 'Could not read the dropped files or folder.') });
     }
   }
 
-  const queuedFolderNames = Array.from(new Set(queuedItems
-    .map((item) => String(item.relativeDirectory || '').split('/')[0])
-    .filter(Boolean)));
-
+  const queuedFolderNames = Array.from(new Set([
+    ...queuedDirectories.map((path) => String(path).split('/')[0]),
+    ...queuedItems.map((item) => String(item.relativeDirectory || '').split('/')[0]),
+  ].filter(Boolean)));
   return (
     <div>
       <div
@@ -259,18 +327,18 @@ export default function UploadBox({ folderId, directUpload = false, compact = fa
         {!busy ? (
           <div className="upload-actions">
             <button type="button" className="btn btn-ghost btn-sm" onClick={(event) => { event.stopPropagation(); inputRef.current?.click(); }}>Add files</button>
-            <button type="button" className="btn btn-ghost btn-sm" onClick={(event) => { event.stopPropagation(); folderInputRef.current?.click(); }}>Add folder</button>
-            <button type="button" className="btn btn-primary btn-sm" disabled={!queuedItems.length} onClick={(event) => { event.stopPropagation(); send(); }}>
-              Upload {queuedItems.length ? `${queuedItems.length} file(s)` : 'selection'}
+            <button type="button" className="btn btn-ghost btn-sm" onClick={chooseFolder}>Add folder</button>
+            <button type="button" className="btn btn-primary btn-sm" disabled={!queuedItems.length && !queuedDirectories.length} onClick={(event) => { event.stopPropagation(); send(); }}>
+              Upload selection ({queuedItems.length} files, {queuedDirectories.length} folders)
             </button>
-            {queuedItems.length ? (
-              <button type="button" className="btn btn-ghost btn-sm" onClick={(event) => { event.stopPropagation(); setQueuedItems([]); setMessage(null); }}>Clear queue</button>
+            {queuedItems.length || queuedDirectories.length ? (
+              <button type="button" className="btn btn-ghost btn-sm" onClick={(event) => { event.stopPropagation(); setQueuedItems([]); setQueuedDirectories([]); setMessage(null); }}>Clear queue</button>
             ) : null}
           </div>
         ) : null}
-        {queuedItems.length ? (
+        {queuedItems.length || queuedDirectories.length ? (
           <div className="upload-queue" aria-live="polite">
-            {queuedItems.length} file(s) queued{queuedFolderNames.length ? ` from ${queuedFolderNames.length} folder(s)` : ''}
+            {queuedItems.length} file(s), {queuedDirectories.length} folder(s) queued{queuedFolderNames.length ? ` from ${queuedFolderNames.length} top-level folder(s)` : ''}
           </div>
         ) : null}
         {busy ? (

@@ -1,5 +1,5 @@
 'use client';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 const panelStyle = { border: '1px solid var(--line, #29435b)', borderRadius: 12, background: 'var(--card, #10263b)', overflow: 'hidden' };
 const MAX_ROWS_LABEL = 1000, MAX_COLUMNS_LABEL = 40;
 function Notice({ children }) { return <div className="file-preview-notice">{children}</div>; }
@@ -24,7 +24,19 @@ function previewErrorMessage(error) {
 export default function FilePreview({ fileId, fileName }) {
   const ext = String(fileName || '').split('.').pop().toLowerCase();
   const pdf = ext === 'pdf', office = ['docx','xlsx','xls','csv'].includes(ext);
-  const [data, setData] = useState(null), [error, setError] = useState(''), [activeSheet, setActiveSheet] = useState(0);
+  const [data, setData] = useState(null), [error, setError] = useState(''), [activeSheet, setActiveSheet] = useState(0), [isFullscreen, setIsFullscreen] = useState(false);
+  const previewRef = useRef(null);
+  useEffect(() => {
+    const updateFullscreen = () => setIsFullscreen(document.fullscreenElement === previewRef.current);
+    document.addEventListener('fullscreenchange', updateFullscreen);
+    return () => document.removeEventListener('fullscreenchange', updateFullscreen);
+  }, []);
+  async function toggleFullscreen() {
+    try {
+      if (document.fullscreenElement === previewRef.current) await document.exitFullscreen();
+      else await previewRef.current?.requestFullscreen();
+    } catch { /* Fullscreen may be disabled by the browser. */ }
+  }
   useEffect(() => {
     if (!office) return;
     let alive = true;
@@ -52,12 +64,12 @@ export default function FilePreview({ fileId, fileName }) {
     return () => { alive = false; };
   }, [fileId, office]);
   if (!pdf && !office) return null;
-  return <section className="card file-preview-card" style={panelStyle} aria-label="File preview">
-    <div className="card-head"><h3>Preview</h3><span className="meta">{fileName}</span></div>
-    {pdf ? <iframe title={`Preview of ${fileName}`} src={`/api/files/${encodeURIComponent(fileId)}/preview?format=pdf`} style={{ display: 'block', width: '100%', height: 'min(72vh, 900px)', border: 0, background: '#fff' }} />
+  return <section ref={previewRef} className="card file-preview-card" style={panelStyle} aria-label="File preview">
+    <div className="card-head file-preview-head"><h3>Preview</h3><span className="meta file-preview-name">{fileName}</span><button type="button" className="btn btn-ghost btn-sm" onClick={toggleFullscreen} aria-label={isFullscreen ? 'Exit full screen preview' : 'Expand preview to full screen'}>{isFullscreen ? 'Exit full screen' : '⛶ Full screen'}</button></div>
+    {pdf ? <iframe className="file-preview-frame" title={`Preview of ${fileName}`} src={`/api/files/${encodeURIComponent(fileId)}/preview?format=pdf`} style={{ display: 'block', width: '100%', height: 'min(80vh, 1100px)', border: 0, background: '#fff' }} />
       : error ? <Notice>{previewErrorMessage(error)}</Notice>
       : !data ? <Notice>Preparing preview…</Notice>
-      : data.type === 'docx' ? <iframe title={`Preview of ${fileName}`} sandbox="" srcDoc={`<!doctype html><html><head><meta charset="utf-8"><style>body{font:16px/1.6 system-ui,sans-serif;color:#172b3e;padding:28px;max-width:900px;margin:auto}table{border-collapse:collapse;max-width:100%}td,th{border:1px solid #cbd5df;padding:6px 10px}</style></head><body>${data.html}</body></html>`} style={{ display: 'block', width: '100%', height: 'min(72vh, 900px)', border: 0, background: '#fff' }} />
+      : data.type === 'docx' ? <iframe className="file-preview-frame" title={`Preview of ${fileName}`} sandbox="" srcDoc={`<!doctype html><html><head><meta charset="utf-8"><style>body{font:16px/1.6 system-ui,sans-serif;color:#172b3e;padding:28px;max-width:900px;margin:auto}table{border-collapse:collapse;max-width:100%}td,th{border:1px solid #cbd5df;padding:6px 10px}</style></head><body>${data.html}</body></html>`} style={{ display: 'block', width: '100%', height: 'min(80vh, 1100px)', border: 0, background: '#fff' }} />
       : <div className="file-preview-sheet">
         {data.sheets.length > 1 ? <div style={{ display: 'flex', gap: 8, padding: 12, borderBottom: '1px solid var(--line, #29435b)', flexWrap: 'wrap' }}>{data.sheets.map((sheet,index) => <button className={`btn btn-sm ${index === activeSheet ? 'btn-primary' : 'btn-ghost'}`} key={sheet.name} onClick={() => setActiveSheet(index)} type="button">{sheet.name}</button>)}</div> : null}
         {data.truncated ? <div style={{ padding: '10px 14px' }}>Showing the first {data.sheets.length} sheets.</div> : null}

@@ -746,13 +746,13 @@ input.invalid:focus { box-shadow: 0 0 0 3px rgba(224, 103, 103, 0.18); }
   .permission-layout tbody select { width:100% !important; }
 }
 
-/* Desktop density target: visual scale comparable to browser zoom at 80%.
+/* Desktop density target: visual scale comparable to browser zoom at 90%.
    Preserve a full viewport-height layout after scaling, including the fixed rail. */
 @media(min-width:901px) {
-  html { zoom:.8; }
-  .shell,.ws { min-height:125vh; }
-  .shell .main { min-height:125vh; }
-  .sidebar { height:125vh; bottom:auto; }
+  html { zoom:.9; }
+  .shell,.ws { min-height:111.12vh; }
+  .shell .main { min-height:111.12vh; }
+  .sidebar { height:111.12vh; bottom:auto; }
 }
 
 /* Centered sign-out confirmation and high-contrast storage metric. */
@@ -953,6 +953,7 @@ html.sidebar-collapsed .shell .sidebar { transform: translateX(calc(-100% - 8px)
 .employee-name-cell { display: flex; align-items: center; gap: 8px; min-width: 205px; color: #e9f2f9; text-decoration: none; }
 .employee-name-cell > span:last-child { display: grid; gap: 3px; min-width: 0; max-width: 240px; overflow: hidden; text-overflow: ellipsis; }
 .employee-name-cell small,.employee-file-table td small { max-width: 280px; overflow: hidden; color: #91abc2; font-size: 9.5px; text-overflow: ellipsis; }
+.employee-file-table td .employee-cell-sub { display: block; margin-top: 4px; line-height: 1.35; }
 .employee-file-type { display: grid; width: 27px; height: 27px; place-items: center; flex: none; border-radius: 7px; color: #a9d8fa; background: rgba(54,143,208,.17); font-size: 8px; font-weight: 800; }
 .employee-file-type.pdf { color: #ffaaa4; background: rgba(208,81,76,.17); }
 .employee-file-type.xls { color: #9de0bf; background: rgba(40,166,112,.16); }
@@ -1156,6 +1157,13 @@ html.sidebar-collapsed .shell .sidebar { transform: translateX(calc(-100% - 8px)
 
 .file-page-layout { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; min-width: 0; }
 .file-preview-card { width: 100%; min-width: 0; }
+.file-preview-head { gap: 12px; }
+.file-preview-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.file-preview-card:fullscreen { display: flex; width: 100vw; height: 100vh; max-height: 100vh; flex-direction: column; border: 0; border-radius: 0; }
+.file-preview-card:fullscreen .file-preview-head { flex: none; }
+.file-preview-card:fullscreen .file-preview-frame { flex: 1; height: 0 !important; min-height: 0 !important; }
+.file-preview-card:fullscreen .file-preview-sheet { flex: 1; max-height: none; min-height: 0; }
+.file-preview-card:fullscreen .file-preview-sheet > table { width: 100%; }
 .file-preview-notice {
   display: grid;
   min-height: min(62vh, 720px);
@@ -1167,4 +1175,45 @@ html.sidebar-collapsed .shell .sidebar { transform: translateX(calc(-100% - 8px)
 .file-preview-sheet { overflow: auto; max-height: min(72vh, 900px); min-height: min(62vh, 720px); }
 @media (max-width: 640px) {
   .file-preview-notice,.file-preview-sheet { min-height: min(55vh, 560px); }
+}
+/* Readability pass: raise dense text consistently across workspace pages. */
+html, body { font-size: 16px; }
+.shell { font-size: 16px; }
+.shell th { font-size: 14px; }
+.shell td { font-size: 15px; }
+.shell .nav-label,.shell .employee-nav-label { font-size: 13px; }
+.shell .nav-folder,.shell .nav-folder-name { font-size: 13.5px; }
+.shell .nav-folder-count,.shell .tree-count { font-size: 12px; }
+.shell .meta,.shell .file-meta,.shell .note,.shell .act-meta,.shell .ntf-meta,
+.shell .section-sub,.shell .pager-info,.shell .crumbs,.shell .tree-path .tree-count { font-size: 13.5px; }
+.shell .btn-sm { font-size: 13.5px; }
+.shell .who .role,.shell .nav-badge,.shell .usage-sub,.shell .note-meta,.shell .tag,.shell .badge-soft { font-size: 12.5px; }
+.brand-foot,.ws-card-num,.ws-demo,.ws-foot { font-size: 13px; }
+.shell .employee-stat-label { font-size: 13px; }
+.shell .employee-stat small { font-size: 12.5px; }
+.shell .employee-panel-head span,.shell .employee-panel-head a { font-size: 12.5px; }
+.shell .employee-activity-item strong { font-size: 13.5px; }
+.shell .employee-activity-item span,.shell .employee-activity-item time { font-size: 12.5px; }
+.shell .employee-location strong,.shell .employee-table-title strong { font-size: 15px; }
+.shell .employee-location span:not(.employee-folder-icon),.shell .employee-table-title span { font-size: 12.5px; }
+.shell .employee-search input,.shell .employee-filter select { font-size: 13.5px; }
+.shell .employee-file-table th { font-size: 14px; }
+.shell .employee-file-table td { font-size: 15px; }
+.shell .employee-name-cell small,.shell .employee-file-table td small { font-size: 12.5px; }
+.shell .employee-sharing { font-size: 12px; }
+.shell .employee-row-actions .btn { font-size: 12.5px; }
+.shell .employee-empty { font-size: 14px; }
+.employee-context-heading { font-size: 12.5px; }
+.employee-context-menu button,.employee-context-menu a,.context-menu-button { font-size: 13px; }
+.employee-context-menu p,.employee-context-status,.employee-clipboard-note,.employee-upload-denied { font-size: 12.5px; }
+.notification-popover-head span,.notification-popover-copy > span,
+.notification-popover-copy time,.notification-popover-actions a,.notification-popover-actions button,
+.notification-popover-error,.notification-popover-empty,.notification-popover-all { font-size: 13px; }
+.notification-text-button { font-size: 13px; }
+.permission-tools p,.permission-layout tbody td::before { font-size: 13px; }
+.signout-dialog > p,.folder-name-dialog p,.folder-name-dialog form > label,.folder-name-error,
+.sidebar-upload-heading p,.sidebar-upload-hint,.ws-demo,.ws-foot,.ws-modal-head p,.ws-label { font-size: 13px; }
+@media(max-width:640px) {
+  .employee-file-table { min-width: 820px; }
+  .employee-row-actions .btn { min-height: 34px; }
 }
