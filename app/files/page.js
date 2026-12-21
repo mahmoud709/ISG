@@ -72,6 +72,8 @@ export default async function FilesPage({ searchParams }) {
         name: item.name,
         depth,
         allowed: canView(user, item._id, tree),
+        canManage: canManage(user, item._id, tree),
+        canUpload: canUpload(user, item._id, tree),
       });
       addSidebarChildren(item._id, depth + 1);
     }
@@ -101,6 +103,7 @@ export default async function FilesPage({ searchParams }) {
     createdAt: item.createdAt,
     size: counts[item._id]?.size || 0,
     allowed: canView(user, item._id, tree),
+    canDownload: canDownload(user, item._id, tree),
     canManage: canManage(user, item._id, tree),
     canUpload: canUpload(user, item._id, tree),
   }));
@@ -137,6 +140,7 @@ export default async function FilesPage({ searchParams }) {
       subtitle={subtitle}
       sidebarFolders={sidebarWithCounts}
       folderId={folderId}
+      directUpload={storageDriver === 'drive'}
     >
       {String(sp.requested || '') === '1' ? <div className="alert alert-ok">Access request sent. Your administrator has been notified and will respond.</div> : null}
       {sp.err === 'folder_missing' ? <div className="alert alert-error">This folder no longer exists. Go back to the folders and try again.</div> : null}
@@ -189,7 +193,7 @@ export default async function FilesPage({ searchParams }) {
           {canPut
             ? <div className="employee-upload"><UploadBox folderId={folder._id} directUpload={storageDriver === 'drive'} compact /></div>
             : folder ? <div className="employee-upload-denied" role="status">File upload is unavailable in this folder. Ask your administrator to grant you Upload + download access.</div> : null}
-          <EmployeeFileTable files={tableFiles} folders={tableFolders} lastActs={lastActs} folderId={folderId} isRecent={recent} canManageFolder={folder ? canManage(user, folder._id, tree) : user.role === 'admin'} canUploadFolder={canPut} />
+          <EmployeeFileTable files={tableFiles} folders={tableFolders} lastActs={lastActs} folderId={folderId} isRecent={recent} canManageFolder={folder ? canManage(user, folder._id, tree) : user.role === 'admin'} canUploadFolder={canPut} canDownloadFolder={Boolean(folder && canDownload(user, folder._id, tree))} />
         </main>
       </div>
     </Shell>

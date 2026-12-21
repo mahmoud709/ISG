@@ -35,7 +35,7 @@ async function readDroppedEntry(entry, parents = []) {
   return nested.flat();
 }
 
-export default function UploadBox({ folderId, directUpload = false, compact = false }) {
+export default function UploadBox({ folderId, directUpload = false, compact = false, onActivityChange }) {
   const [busy, setBusy] = useState(false);
   const [progress, setProgress] = useState(0);
   const [uploadPosition, setUploadPosition] = useState({ current: 0, total: 0 });
@@ -45,6 +45,10 @@ export default function UploadBox({ folderId, directUpload = false, compact = fa
   const inputRef = useRef(null);
   const folderInputRef = useRef(null);
   const router = useRouter();
+
+  useEffect(() => {
+    onActivityChange?.({ busy, hasQueuedItems: queuedItems.length > 0 });
+  }, [busy, onActivityChange, queuedItems.length]);
 
   useEffect(() => {
     const choose = () => { if (!busy) inputRef.current?.click(); };

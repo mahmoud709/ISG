@@ -1,10 +1,13 @@
 'use client';
 
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import Icon from './icons';
 import RenameFolderButton from './RenameFolderButton';
+import FolderNameDialog from './FolderNameDialog';
+import { createWorkspaceFolder } from '../lib/folder-client';
 import { fileKind, formatBytes, formatDate, timeAgo, ACTION_LABEL } from '../lib/format';
 
 const CLIPBOARD_KEY = 'isg-workspace-clipboard';
@@ -35,13 +38,15 @@ function exportCsv(rows) {
 
 export default function EmployeeFileTable({
   files = [], folders = [], lastActs = {}, folderId = null, isRecent = false,
-  canManageFolder = false, canUploadFolder = false,
+  canManageFolder = false, canUploadFolder = false, canDownloadFolder = false,
 }) {
   const router = useRouter();
   const [filter, setFilter] = useState('All types');
   const [details, setDetails] = useState(true);
   const [clipboard, setClipboard] = useState(null);
   const [contextMenu, setContextMenu] = useState(null);
+  const contextMenuRef = useRef(null);
+  const [folderDialogOpen, setFolderDialogOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
   const filteredFiles = useMemo(() => filter === 'All types' ? files : files.filter((file) => fileType(file.name) === filter), [files, filter]);
@@ -59,23 +64,47 @@ export default function EmployeeFileTable({
     const keydown = (event) => { if (event.key === 'Escape') close(); };
     window.addEventListener('click', close);
     window.addEventListener('scroll', close, true);
+    window.addEventListener('resize', close);
     window.addEventListener('keydown', keydown);
     return () => {
       window.removeEventListener('click', close);
       window.removeEventListener('scroll', close, true);
+      window.removeEventListener('resize', close);
       window.removeEventListener('keydown', keydown);
     };
   }, [contextMenu]);
+
+  useEffect(() => {
+    if (!contextMenu) return;
+    const bounds = contextMenuRef.current?.getBoundingClientRect();
+    if (!bounds) return;
+
+    const margin = 8;
+    const gap = 10;
+    let left = contextMenu.anchorX + gap;
+    let top = contextMenu.anchorY + gap;
+    if (left + bounds.width > window.innerWidth - margin) left = contextMenu.anchorX - bounds.width - gap;
+    if (top + bounds.height > window.innerHeight - margin) top = contextMenu.anchorY - bounds.height - gap;
+    left = Math.max(margin, Math.min(left, window.innerWidth - bounds.width - margin));
+    top = Math.max(margin, Math.min(top, window.innerHeight - bounds.height - margin));
+
+    setContextMenu((current) => {
+      if (!current || current.anchorX !== contextMenu.anchorX || current.anchorY !== contextMenu.anchorY) return current;
+      if (current.positioned && current.left === left && current.top === top) return current;
+      return { ...current, left, top, positioned: true };
+    });
+  }, [contextMenu?.anchorX, contextMenu?.anchorY, contextMenu?.item?.id]);
 
   function showContext(event, item = null) {
     event.preventDefault();
     event.stopPropagation();
     setMessage('');
-    const width = 225;
-    const height = 280;
     setContextMenu({
-      x: Math.max(8, Math.min(event.clientX, window.innerWidth - width - 8)),
-      y: Math.max(8, Math.min(event.clientY, window.innerHeight - height - 8)),
+      anchorX: event.clientX,
+      anchorY: event.clientY,
+      left: event.clientX + 10,
+      top: event.clientY + 10,
+      positioned: false,
       item,
     });
   }
@@ -118,30 +147,11 @@ export default function EmployeeFileTable({
     }
   }
 
-  async function createNewFolder() {
-    const name = window.prompt('New folder name');
-    if (!name?.trim() || busy) return;
-    setBusy(true);
-    setMessage('');
-    try {
-      const response = await fetch('/api/folders', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-        body: JSON.stringify({ name: name.trim(), parentId: folderId }),
-      });
-      const result = await response.json().catch(() => ({}));
-      if (!response.ok) {
-        const messages = { NO_PERMISSION: 'You do not have permission to create folders here.', PARENT_FOLDER_NOT_FOUND: 'The parent folder no longer exists.', FOLDER_NAME_REQUIRED: 'Enter a folder name.', INVALID_FOLDER_NAME: 'Choose a valid folder name.' };
-        throw new Error(messages[result.error] || result.error || 'Could not create folder');
-      }
-      setMessage(`Folder created: ${result.folder?.name || name.trim()}`);
-      setContextMenu(null);
-      router.refresh();
-    } catch (error) {
-      setMessage(String(error.message || 'Folder creation failed'));
-    } finally {
-      setBusy(false);
-    }
+  async function createNewFolder(name) {
+    const newFolder = await createWorkspaceFolder(name, folderId);
+    setMessage(`Folder created: ${newFolder.name}`);
+    setContextMenu(null);
+    router.refresh();
   }
 
   function chooseUpload() {
@@ -186,6 +196,11 @@ export default function EmployeeFileTable({
           <button type="button" className={`btn btn-ghost btn-sm ${details ? 'selected' : ''}`} onClick={() => setDetails((value) => !value)} aria-pressed={details}>
             <Icon name="files" size={14} /> {details ? 'Details on' : 'Details off'}
           </button>
+          {folderId && !isRecent && canDownloadFolder ? (
+            <a className="btn btn-ghost btn-sm" href={`/api/folders/${encodeURIComponent(folderId)}/download`} title="Download this folder as ZIP">
+              <Icon name="download" size={14} /> Download ZIP
+            </a>
+          ) : null}
           {clipboard && folderId ? <button type="button" className="btn btn-primary btn-sm" disabled={busy} onClick={() => paste(folderId)}>{busy ? <span className="button-spinner" /> : 'Paste here'}</button> : null}
         </div>
       </div>
@@ -211,7 +226,14 @@ export default function EmployeeFileTable({
                   <td>-</td>
                   <td>{folder.size ? formatBytes(folder.size) : '-'}</td>
                   <td><span className="employee-sharing">{folder.allowed ? 'Available' : 'Request access'}</span></td>
-                  <td><button type="button" className="btn btn-ghost btn-sm" onClick={() => openFolder(folder._id)}>{folder.allowed ? 'Open folder' : 'Request access'} <Icon name="chevronRight" size={13} /></button></td>
+                  <td className="employee-row-actions">
+                    {folder.canDownload ? (
+                      <a className="btn btn-ghost btn-sm" href={`/api/folders/${encodeURIComponent(folder._id)}/download`} title={`Download ${folder.name} as ZIP`} aria-label={`Download ${folder.name} as ZIP`}>
+                        <Icon name="download" size={14} />
+                      </a>
+                    ) : null}
+                    <button type="button" className="btn btn-ghost btn-sm" onClick={() => openFolder(folder._id)}>{folder.allowed ? 'Open folder' : 'Request access'} <Icon name="chevronRight" size={13} /></button>
+                  </td>
                 </tr>
               );
             })}
@@ -245,8 +267,8 @@ export default function EmployeeFileTable({
         ) : null}
       </div>
 
-      {contextMenu ? (
-        <div className="employee-context-menu" style={{ left: contextMenu.x, top: contextMenu.y }} role="menu" onClick={(event) => event.stopPropagation()} onContextMenu={(event) => event.preventDefault()}>
+      {contextMenu ? createPortal(
+        <div ref={contextMenuRef} className="employee-context-menu" style={{ left: contextMenu.left, top: contextMenu.top, visibility: contextMenu.positioned ? 'visible' : 'hidden' }} role="menu" onClick={(event) => event.stopPropagation()} onContextMenu={(event) => { event.preventDefault(); event.stopPropagation(); }}>
           {menuItem ? <div className="employee-context-heading">{menuItem.name}</div> : <div className="employee-context-heading">{folderId ? 'This folder' : 'Workspace'}</div>}
           {menuItem?.kind === 'folder' ? <button type="button" role="menuitem" onClick={() => { openFolder(menuItem.id); setContextMenu(null); }}><Icon name="folder" size={15} /> Open folder</button> : null}
           {menuItem?.kind === 'folder' && menuItem.canManage ? <RenameFolderButton folderId={menuItem.id} name={menuItem.name} className="context-menu-button" onStart={() => setContextMenu(null)} /> : null}
@@ -255,11 +277,20 @@ export default function EmployeeFileTable({
           {menuItem?.canCut ? <button type="button" role="menuitem" onClick={() => setClipboardItem('cut', menuItem)}><Icon name="files" size={15} /> Cut</button> : null}
           {menuItem?.kind === 'file' && menuItem.canCopy ? <button type="button" role="menuitem" onClick={() => { window.location.assign(`/api/files/${menuItem.id}/download`); setContextMenu(null); }}><Icon name="download" size={15} /> Download</button> : null}
           {menuItem && clipboard && menuItem.canPaste && <button type="button" role="menuitem" disabled={busy} onClick={() => paste(menuItem.kind === 'folder' ? menuItem.id : menuItem.parentId)}><Icon name="files" size={15} /> Paste here</button>}
-          {canManageFolder ? <button type="button" role="menuitem" onClick={createNewFolder}><Icon name="folder" size={15} /> New folder</button> : null}
+          {canManageFolder ? <button type="button" role="menuitem" onClick={() => { setContextMenu(null); setFolderDialogOpen(true); }}><Icon name="folder" size={15} /> New folder</button> : null}
           {canUploadFolder ? <button type="button" role="menuitem" onClick={chooseUpload}><Icon name="download" size={15} /> Upload files</button> : null}
           {clipboard && folderId ? <button type="button" role="menuitem" disabled={busy} onClick={() => paste(folderId)}>{busy ? <span className="button-spinner" /> : <Icon name="files" size={15} />} Paste here</button> : null}
           {!menuItem && !canManageFolder && !canUploadFolder && !(clipboard && folderId) ? <p>No actions are available in this location.</p> : null}
-        </div>
+        </div>,
+        document.body,
+      ) : null}
+      {folderDialogOpen ? (
+        <FolderNameDialog
+          title="New folder"
+          submitLabel="Create folder"
+          onConfirm={createNewFolder}
+          onClose={() => setFolderDialogOpen(false)}
+        />
       ) : null}
     </section>
   );

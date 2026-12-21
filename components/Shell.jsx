@@ -3,6 +3,7 @@ import Icon from './icons';
 import SignOutButton from './SignOutButton';
 import SidebarToggle from './SidebarToggle';
 import NotificationBell from './NotificationBell';
+import SidebarFolderTree from './SidebarFolderTree';
 import { initials } from '../lib/format';
 
 const ADMIN_NAV = [
@@ -23,7 +24,7 @@ const EMPLOYEE_NAV = [
   { href: '/account', label: 'My account', icon: 'user', key: 'account' },
 ];
 
-export default async function Shell({ user, branding, active, title, subtitle, actions, children, sidebarFolders = [], folderId = null }) {
+export default async function Shell({ user, branding, active, title, subtitle, actions, children, sidebarFolders = [], folderId = null, directUpload = false }) {
   const nav = user.role === 'admin' ? ADMIN_NAV : EMPLOYEE_NAV;
   const logo = branding?.logo || '/logo-placeholder.svg';
   const accent = branding?.accent || '#c9a34d';
@@ -45,18 +46,7 @@ export default async function Shell({ user, branding, active, title, subtitle, a
         {user.role !== 'admin' && sidebarFolders.length ? (
           <>
             <div className="nav-label employee-nav-label">Document library</div>
-            {sidebarFolders.map((folder) => (
-              <Link
-                key={folder._id}
-                href={`/files?folder=${encodeURIComponent(folder._id)}`}
-                className={`nav-item nav-folder ${folderId === folder._id ? 'active' : ''} ${folder.allowed ? '' : 'restricted'}`}
-                style={{ paddingInlineStart: 15 + Math.min(folder.depth || 0, 3) * 12 }}
-                title={folder.name}
-              >
-                <Icon name="folder" />
-                <span className="nav-folder-name">{folder.name}</span><span className="nav-folder-meta">{!folder.allowed ? <Icon name="lockSmall" className="nav-folder-lock" size={12} /> : null}{folder.count ? <span className="nav-folder-count">{folder.count}</span> : null}</span>
-              </Link>
-            ))}
+            <SidebarFolderTree folders={sidebarFolders} folderId={folderId} directUpload={directUpload} />
           </>
         ) : null}
         {user.role === 'admin' ? (

@@ -24,15 +24,14 @@ function previewErrorMessage(error) {
 export default function FilePreview({ fileId, fileName }) {
   const ext = String(fileName || '').split('.').pop().toLowerCase();
   const pdf = ext === 'pdf', office = ['docx','xlsx','xls','csv'].includes(ext);
-  const [data, setData] = useState(null), [error, setError] = useState(''), [activeSheet, setActiveSheet] = useState(0), [pdfReady, setPdfReady] = useState(false);
+  const [data, setData] = useState(null), [error, setError] = useState(''), [activeSheet, setActiveSheet] = useState(0);
   useEffect(() => {
-    if (!office && !pdf) return;
+    if (!office) return;
     let alive = true;
     setData(null);
     setError('');
-    setPdfReady(false);
     const previewUrl = `/api/files/${encodeURIComponent(fileId)}/preview`;
-    fetch(pdf ? `${previewUrl}?probe=1` : previewUrl)
+    fetch(previewUrl)
       .then(async (response) => {
         const result = await response.json().catch(() => ({}));
         if (!response.ok) {
@@ -47,18 +46,15 @@ export default function FilePreview({ fileId, fileName }) {
       })
       .then((result) => {
         if (!alive) return;
-        if (pdf) setPdfReady(true);
-        else setData(result);
+        setData(result);
       })
       .catch((err) => { if (alive) setError(err.message); });
     return () => { alive = false; };
-  }, [fileId, office, pdf]);
+  }, [fileId, office]);
   if (!pdf && !office) return null;
   return <section className="card file-preview-card" style={panelStyle} aria-label="File preview">
     <div className="card-head"><h3>Preview</h3><span className="meta">{fileName}</span></div>
-    {pdf ? error ? <Notice>{previewErrorMessage(error)}</Notice>
-      : !pdfReady ? <Notice>Checking PDF preview…</Notice>
-      : <iframe title={`Preview of ${fileName}`} src={`/api/files/${encodeURIComponent(fileId)}/preview`} style={{ display: 'block', width: '100%', height: 'min(72vh, 900px)', border: 0, background: '#fff' }} />
+    {pdf ? <iframe title={`Preview of ${fileName}`} src={`/api/files/${encodeURIComponent(fileId)}/preview?format=pdf`} style={{ display: 'block', width: '100%', height: 'min(72vh, 900px)', border: 0, background: '#fff' }} />
       : error ? <Notice>{previewErrorMessage(error)}</Notice>
       : !data ? <Notice>Preparing preview…</Notice>
       : data.type === 'docx' ? <iframe title={`Preview of ${fileName}`} sandbox="" srcDoc={`<!doctype html><html><head><meta charset="utf-8"><style>body{font:16px/1.6 system-ui,sans-serif;color:#172b3e;padding:28px;max-width:900px;margin:auto}table{border-collapse:collapse;max-width:100%}td,th{border:1px solid #cbd5df;padding:6px 10px}</style></head><body>${data.html}</body></html>`} style={{ display: 'block', width: '100%', height: 'min(72vh, 900px)', border: 0, background: '#fff' }} />
