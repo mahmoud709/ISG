@@ -1,8 +1,8 @@
+import { Readable } from 'node:stream';
 import { getSessionUser } from '../../../../../lib/auth';
 import { getFile, loadTree, logActivity } from '../../../../../lib/repo';
 import { canDownload } from '../../../../../lib/permissions';
 import { getStorage } from '../../../../../lib/storage';
-import { temporaryDownloadUrl } from '../../../../../lib/storage/drive';
 
 export async function GET(req, { params }) {
   const user = await getSessionUser();
@@ -15,24 +15,21 @@ export async function GET(req, { params }) {
 
   await logActivity({ fileId: file._id, folderId: file.folderId, actor: user, action: 'download', detail: file.name });
 
-  const storage = await getStorage();
-  if (storage.driver === 'drive') {
-    const url = await temporaryDownloadUrl(file.key);
-    return Response.redirect(url, 302);
-  }
-
   try {
+    const storage = await getStorage();
     const result = await storage.download(file.key);
+    const body = result.stream?.getReader ? result.stream : Readable.toWeb(result.stream);
     const encoded = encodeURIComponent(file.name);
-    return new Response(result.stream, {
+    return new Response(body, {
       headers: {
         'Content-Type': file.mimeType || 'application/octet-stream',
         'Content-Disposition': `attachment; filename*=UTF-8''${encoded}`,
-        'Cache-Control': 'private, max-age=0',
+        'Cache-Control': 'private, no-store',
+        'X-Content-Type-Options': 'nosniff',
       },
     });
   } catch (err) {
     console.error('download failed', err);
-    return new Response('Storage error', { status: 502 });
+    return new Response('Storage error', { status: 502, headers: { 'Cache-Control': 'private, no-store' } });
   }
 }
