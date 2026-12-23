@@ -1,4 +1,3 @@
-import Link from 'next/link';
 import { notFound, redirect } from 'next/navigation';
 import { anyUser } from '../../../lib/guard';
 import { getSettings, getFile, loadTree, listActivitiesPage } from '../../../lib/repo';
@@ -40,19 +39,13 @@ export default async function FilePage({ params, searchParams }) {
       branding={branding}
       active="files"
       title={file.name}
+      backHref={`/files?folder=${encodeURIComponent(file.folderId)}`}
       subtitle={`${crumbs.map((c) => c.name).join(' / ')}`}
-      actions={
-        <>
-          {downloadable ? (
-            <a className="btn btn-primary" href={'/api/files/' + file._id + '/download'}>
-              <Icon name="download" size={16} /> Download
-            </a>
-          ) : null}
-          <Link className="btn btn-ghost" href={`/files?folder=${file.folderId}`}>
-            Back to folder
-          </Link>
-        </>
-      }
+      actions={downloadable ? (
+        <a className="btn btn-primary" href={'/api/files/' + file._id + '/download'}>
+          <Icon name="download" size={16} /> Download
+        </a>
+      ) : null}
     >
       {ok ? <div className="alert alert-ok">{ok}</div> : null}
       {err ? <div className="alert alert-error">{err}</div> : null}

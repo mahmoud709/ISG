@@ -38,7 +38,7 @@ export default async function FilesPage({ searchParams }) {
 
   if (deniedFolder) {
     return (
-      <Shell user={user} branding={branding} active="files" title={deniedFolder.name} subtitle="Restricted folder">
+      <Shell user={user} branding={branding} active="files" title={deniedFolder.name} subtitle="Restricted folder" backHref={deniedFolder.parentId ? `/files?folder=${encodeURIComponent(deniedFolder.parentId)}` : '/files'}>
         {String(sp.requested || '') === '1' ? <div className="alert alert-ok">Access request sent. Your administrator has been notified.</div> : null}
         <div className="card card-pad deny-card">
           <span className="deny-ico"><Icon name="lockSmall" size={26} /></span>
@@ -47,7 +47,7 @@ export default async function FilesPage({ searchParams }) {
           <form action="/api/access-request" method="post" className="deny-form">
             <input type="hidden" name="folderId" value={deniedFolder._id} />
             <button type="submit" className="btn btn-primary">Request access</button>
-            <Link href="/files" className="btn btn-ghost">Back to files</Link>
+
           </form>
           <div className="deny-note">Folder access is managed by your administrator.</div>
         </div>
@@ -58,14 +58,18 @@ export default async function FilesPage({ searchParams }) {
   const navigationIds = new Set(visible);
   for (const id of visible) for (const ancestor of breadcrumb(tree, id)) navigationIds.add(ancestor._id);
   const sortByName = (a, b) => a.name.localeCompare(b.name, 'en');
-  const subFolders = (recent ? [] : tree.folders.filter((item) => (item.parentId || null) === (folder?._id || null)))
-    .sort(sortByName)
+  const foldersByParent = new Map();
+  for (const item of tree.folders) {
+    const key = item.parentId || null;
+    if (!foldersByParent.has(key)) foldersByParent.set(key, []);
+    foldersByParent.get(key).push(item);
+  }
+  for (const children of foldersByParent.values()) children.sort(sortByName);
+  const subFolders = (recent ? [] : (foldersByParent.get(folder?._id || null) || []))
     .filter((item) => canView(user, item._id, tree) || !navigationIds.has(item._id));
   const sidebarFolders = [];
   const addSidebarChildren = (parentId, depth) => {
-    const children = tree.folders
-      .filter((item) => (item.parentId || null) === (parentId || null))
-      .sort(sortByName);
+    const children = foldersByParent.get(parentId || null) || [];
     for (const item of children) {
       sidebarFolders.push({
         _id: item._id,
@@ -141,6 +145,7 @@ export default async function FilesPage({ searchParams }) {
       sidebarFolders={sidebarWithCounts}
       folderId={folderId}
       directUpload={storageDriver === 'drive'}
+      backHref={folder ? (folder.parentId ? `/files?folder=${encodeURIComponent(folder.parentId)}` : '/files') : recent ? '/files' : undefined}
     >
       {String(sp.requested || '') === '1' ? <div className="alert alert-ok">Access request sent. Your administrator has been notified and will respond.</div> : null}
       {sp.err === 'folder_missing' ? <div className="alert alert-error">This folder no longer exists. Go back to the folders and try again.</div> : null}
@@ -175,7 +180,7 @@ export default async function FilesPage({ searchParams }) {
         <main className="employee-library">
           <div className="employee-library-head">
             <div className="employee-location">
-              {folder ? <Link className="employee-back btn btn-ghost btn-sm" href={folder.parentId ? '/files?folder=' + encodeURIComponent(folder.parentId) : '/files'} aria-label="Back to parent folder"><Icon name="chevronLeft" size={15} /> Back</Link> : null}
+
               <span className="employee-folder-icon"><Icon name="folder" size={17} /></span>
               <div>
                 <strong>{folder?.name || (recent ? 'Recent files' : 'Document Library')}</strong>

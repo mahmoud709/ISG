@@ -1,4 +1,3 @@
-import Link from 'next/link';
 import { anyUser } from '../../lib/guard';
 import { getSettings, listActivities } from '../../lib/repo';
 import { formatDate, initials } from '../../lib/format';
@@ -23,7 +22,7 @@ export default async function AccountPage({ searchParams }) {
       active="account"
       title="My account"
       subtitle="Your details and your password. Nobody can see your password, not even the administrator."
-      actions={<Link href={user.role === 'admin' ? '/admin' : '/files'} className="btn btn-ghost">Back</Link>}
+
     >
       <FormGuard />
       {ok ? <div className="alert alert-ok">{ok}</div> : null}

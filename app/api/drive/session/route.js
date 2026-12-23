@@ -33,6 +33,12 @@ export async function POST(req) {
     return NextResponse.json({ uploadToken, chunkSize: 4 * 1024 * 1024, folderId: targetFolder._id });
   } catch (err) {
     console.error('drive session failed', err);
+    if (err.code === 'GOOGLE_REAUTH_REQUIRED') {
+      return NextResponse.json({
+        error: err.code,
+        detail: 'Google Drive authorization expired or was revoked. Ask an administrator to reconnect the company account in Admin / Connect Google Drive, then retry.',
+      }, { status: 503 });
+    }
     return NextResponse.json({
       error: err.code || 'SESSION_FAILED',
       detail: err.code || String(err.message || err),

@@ -74,9 +74,8 @@ export default async function GooglePage({ searchParams }) {
                         <Icon name="cloud" size={15} /> Sync Drive now
                       </button>
                     </form>
-                  ) : (
-                    <a className="btn btn-gold btn-sm" href="/api/google/connect"><Icon name="link" size={15} /> Reconnect for Drive sync</a>
-                  )}
+                  ) : null}
+                  <a className="btn btn-ghost btn-sm" href="/api/google/connect"><Icon name="link" size={15} /> Reconnect Google account</a>
                   <form action="/api/google/disconnect" method="post">
                     <button className="btn btn-danger btn-sm" type="submit">Disconnect</button>
                   </form>
@@ -95,6 +94,9 @@ export default async function GooglePage({ searchParams }) {
             <div className="alert alert-error" style={{ margin: 0 }}>
               Reconnect the company Google account to grant the read permission required for Drive sync. Google grants this permission across the connected account; the portal sync code only scans the App Files folder.
             </div>
+          ) : null}
+          {conn.connected ? (
+            <p className="note">If the Google OAuth app is still in Testing, Drive refresh tokens expire after 7 days. Publish the OAuth app and complete any required Google verification, or reconnect the company account when the token expires.</p>
           ) : null}
 
           <div className="card card-pad">

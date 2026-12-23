@@ -263,6 +263,9 @@ export default function UploadBox({ folderId, directUpload = false, compact = fa
         const body = JSON.parse(detail);
         detail = body.detail || body.error || detail;
       } catch {}
+      if (detail === 'GOOGLE_REAUTH_REQUIRED') {
+        detail = 'Google Drive authorization expired or was revoked. Ask an administrator to reconnect the company account in Admin / Connect Google Drive, then retry.';
+      }
       setMessage({
         ok: false,
         text: completedCount

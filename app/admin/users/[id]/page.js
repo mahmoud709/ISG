@@ -23,7 +23,7 @@ export default async function UserAccessPage({ params }) {
       active="users"
       title={user.name}
       subtitle={`${user.email || user.username} — ${granted.length} of ${rows.length} folders reachable`}
-      actions={<Link href="/admin/users" className="btn btn-ghost">Back to users</Link>}
+      backHref="/admin/users"
     >
       <div className="card card-pad" style={{ marginBottom: 16 }}>
         <p className="note" style={{ margin: 0 }}>

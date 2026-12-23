@@ -1,7 +1,10 @@
 import Link from 'next/link';
 import Icon from './icons';
 import SignOutButton from './SignOutButton';
+
 import SidebarToggle from './SidebarToggle';
+import BackButton from './BackButton';
+
 import NotificationBell from './NotificationBell';
 import SidebarFolderTree from './SidebarFolderTree';
 import { initials } from '../lib/format';
@@ -24,10 +27,13 @@ const EMPLOYEE_NAV = [
   { href: '/account', label: 'My account', icon: 'user', key: 'account' },
 ];
 
-export default async function Shell({ user, branding, active, title, subtitle, actions, children, sidebarFolders = [], folderId = null, directUpload = false }) {
+export default async function Shell({ user, branding, active, title, subtitle, actions, children, sidebarFolders = [], folderId = null, directUpload = false, backHref }) {
   const nav = user.role === 'admin' ? ADMIN_NAV : EMPLOYEE_NAV;
   const logo = branding?.logo || '/logo-placeholder.svg';
   const accent = branding?.accent || '#c9a34d';
+  const fallbackBackHref = backHref || (user.role === 'admin' ? '/admin' : '/files');
+  const isLandingPage = user.role === 'admin' ? active === 'dashboard' : active === 'files';
+  const showFallbackBack = Boolean(backHref) || !isLandingPage;
 
   return (
     <div className="shell" style={{ '--gold': accent, '--gold-2': accent }}>
@@ -72,9 +78,12 @@ export default async function Shell({ user, branding, active, title, subtitle, a
           <img src={logo} alt={branding?.companyName || 'logo'} />
         </div>
         <div className="topbar">
-          <div>
-            <h1>{title}</h1>
-            {subtitle ? <div className="sub">{subtitle}</div> : null}
+          <div className="topbar-title-group">
+            <BackButton fallbackHref={fallbackBackHref} showFallback={showFallbackBack} />
+            <div className="topbar-title-copy">
+              <h1>{title}</h1>
+              {subtitle ? <div className="sub">{subtitle}</div> : null}
+            </div>
           </div>
           <div className="topbar-actions">
             <SidebarToggle />

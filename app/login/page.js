@@ -1,3 +1,4 @@
+import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import { getSessionUser } from '../../lib/auth';
 import { getSettings } from '../../lib/repo';
@@ -100,7 +101,7 @@ export default async function LoginPage({ searchParams }) {
         <span>·</span>
         <span>ISG IT Department</span>
         <span>·</span>
-        <span>Privacy Policy and Terms</span>
+        <span><Link href="/privacy">Privacy Policy</Link> and <Link href="/terms">Terms</Link></span>
       </footer>
     </div>
   );

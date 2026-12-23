@@ -33,7 +33,7 @@ export default async function FolderPermissionsPage({ params, searchParams }) {
       active="folders"
       title={folder.name}
       subtitle={folderPath(tree, folder._id) === folder.name ? 'Root folder' : folderPath(tree, folder._id)}
-      actions={<Link href="/admin/folders" className="btn btn-ghost">Back to folders</Link>}
+      backHref="/admin/folders"
     >
       {ok ? <div className="alert alert-ok">{ok}</div> : null}
 
