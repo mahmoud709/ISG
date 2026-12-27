@@ -4,6 +4,7 @@ import { getFolder, loadTree } from '../../../../lib/repo';
 import { canUpload } from '../../../../lib/permissions';
 import { createUploadSession } from '../../../../lib/storage/drive';
 import { driverName, getStorage } from '../../../../lib/storage';
+import crypto from 'node:crypto';
 import { sealDriveUploadSession } from '../../../../lib/drive-upload-session';
 import { resolveUploadFolderPath } from '../../../../lib/upload-folders';
 
@@ -14,7 +15,7 @@ export async function POST(req) {
 
   const body = await req.json().catch(() => ({}));
   const folderId = String(body.folderId || '');
-  const name = String(body.name || 'file');
+  const name = String(body.name || '').trim();
   const mimeType = String(body.mimeType || 'application/octet-stream');
   const relativeDirectory = String(body.relativeDirectory || '');
   const size = Number(body.size);
@@ -22,6 +23,8 @@ export async function POST(req) {
   const tree = await loadTree();
   const folder = await getFolder(folderId);
   if (!folder) return NextResponse.json({ error: 'FOLDER_NOT_FOUND' }, { status: 400 });
+  if (!name || name.length > 255) return NextResponse.json({ error: 'INVALID_FILE_NAME' }, { status: 400 });
+  if (mimeType.length > 255) return NextResponse.json({ error: 'INVALID_MIME_TYPE' }, { status: 400 });
   if (!Number.isSafeInteger(size) || size < 0) return NextResponse.json({ error: 'INVALID_FILE_SIZE' }, { status: 400 });
   if (!canUpload(user, folderId, tree)) return NextResponse.json({ error: 'NO_PERMISSION' }, { status: 403 });
 
@@ -29,7 +32,7 @@ export async function POST(req) {
     const storage = await getStorage();
     const targetFolder = await resolveUploadFolderPath({ baseFolder: folder, relativeDirectory, user, storage });
     const { uploadUrl } = await createUploadSession({ folder: targetFolder, name, mimeType, size });
-    const uploadToken = sealDriveUploadSession({ uploadUrl, userId: String(user._id), folderId: targetFolder._id, name, mimeType, size, exp: Date.now() + 30 * 60 * 1000 });
+    const uploadToken = sealDriveUploadSession({ uploadUrl, sessionId: crypto.randomUUID(), userId: String(user._id), folderId: targetFolder._id, name, mimeType, size, exp: Date.now() + 30 * 60 * 1000 });
     return NextResponse.json({ uploadToken, chunkSize: 4 * 1024 * 1024, folderId: targetFolder._id });
   } catch (err) {
     console.error('drive session failed', err);

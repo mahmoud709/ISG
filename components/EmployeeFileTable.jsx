@@ -49,6 +49,7 @@ export default function EmployeeFileTable({
   const [folderDialogOpen, setFolderDialogOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
+  const [zipBusy, setZipBusy] = useState(false);
   const filteredFiles = useMemo(() => filter === 'All types' ? files : files.filter((file) => fileType(file.name) === filter), [files, filter]);
 
   useEffect(() => {
@@ -107,6 +108,32 @@ export default function EmployeeFileTable({
       positioned: false,
       item,
     });
+  }
+
+  async function downloadFolderZip(targetFolderId) {
+    if (!targetFolderId || zipBusy) return;
+    setZipBusy(true);
+    setMessage('Checking folder size?');
+    const url = `/api/folders/${encodeURIComponent(targetFolderId)}/download`;
+    try {
+      const response = await fetch(`${url}?preflight=1`, { headers: { Accept: 'application/json' } });
+      const result = await response.json().catch(() => ({}));
+      if (!response.ok) {
+        const messages = {
+          ZIP_LIMIT_EXCEEDED: 'This folder is too large for one ZIP download. Download a smaller subfolder or individual files.',
+          NO_PERMISSION: 'You do not have permission to download this folder.',
+          FOLDER_CONTAINS_FILES_WITHOUT_DOWNLOAD_ACCESS: 'This folder contains files you cannot download.',
+          FOLDER_NOT_FOUND: 'This folder no longer exists.',
+        };
+        throw new Error(messages[result.error] || result.message || 'Could not prepare this folder download.');
+      }
+      window.location.assign(url);
+      setMessage('Folder ZIP download started.');
+    } catch (error) {
+      setMessage(String(error.message || 'Could not prepare this folder download.'));
+    } finally {
+      setZipBusy(false);
+    }
   }
 
   function setClipboardItem(action, item) {
@@ -197,9 +224,9 @@ export default function EmployeeFileTable({
             <Icon name="files" size={14} /> {details ? 'Details on' : 'Details off'}
           </button>
           {folderId && !isRecent && canDownloadFolder ? (
-            <a className="btn btn-ghost btn-sm" href={`/api/folders/${encodeURIComponent(folderId)}/download`} title="Download this folder as ZIP">
-              <Icon name="download" size={14} /> Download ZIP
-            </a>
+            <button type="button" className="btn btn-ghost btn-sm" onClick={() => downloadFolderZip(folderId)} disabled={zipBusy} title="Download this folder as ZIP">
+              <Icon name="download" size={14} /> {zipBusy ? 'Preparing ZIP?' : 'Download ZIP'}
+            </button>
           ) : null}
           {clipboard && folderId ? <button type="button" className="btn btn-primary btn-sm" disabled={busy} onClick={() => paste(folderId)}>{busy ? <span className="button-spinner" /> : 'Paste here'}</button> : null}
         </div>
@@ -219,7 +246,7 @@ export default function EmployeeFileTable({
                   <td>
                     <button className="employee-name-cell employee-folder-open" type="button" onClick={() => openFolder(folder._id)} aria-label={`Open folder ${folder.name}`}>
                       <span className="employee-file-type folder"><Icon name="folder" size={15} /></span>
-                      <span>{folder.name}<small>{folder.description || 'Folder'}</small></span>
+                      <span>{folder.name}<small>{folder.driveMissing ? 'Not currently found in Google Drive. It will return here if restored.' : folder.description || 'Folder'}</small></span>
                     </button>
                   </td>
                   <td>{formatDate(folder.updatedAt || folder.createdAt)}</td>
@@ -228,9 +255,9 @@ export default function EmployeeFileTable({
                   <td><span className="employee-sharing">{folder.allowed ? 'Available' : 'Request access'}</span></td>
                   <td className="employee-row-actions">
                     {folder.canDownload ? (
-                      <a className="btn btn-ghost btn-sm" href={`/api/folders/${encodeURIComponent(folder._id)}/download`} title={`Download ${folder.name} as ZIP`} aria-label={`Download ${folder.name} as ZIP`}>
+                      <button type="button" className="btn btn-ghost btn-sm" onClick={() => downloadFolderZip(folder._id)} disabled={zipBusy} title={`Download ${folder.name} as ZIP`} aria-label={`Download ${folder.name} as ZIP`}>
                         <Icon name="download" size={14} />
-                      </a>
+                      </button>
                     ) : null}
                     <button type="button" className="btn btn-ghost btn-sm" onClick={() => openFolder(folder._id)}>{folder.allowed ? 'Open folder' : 'Request access'} <Icon name="chevronRight" size={13} /></button>
                   </td>
@@ -246,7 +273,7 @@ export default function EmployeeFileTable({
                   <td>
                     <Link className="employee-name-cell" href={`/files/${file._id}`}>
                       <span className={`employee-file-type ${kind.cls}`}>{kind.label}</span>
-                      <span>{file.name}{details ? <small>{file.folderName || 'Workspace file'}{last ? ` - ${ACTION_LABEL[last.action] || last.action} by ${last.actorName}` : ''}</small> : null}</span>
+                      <span>{file.name}{details ? <small>{file.driveMissing ? 'Not currently found in Google Drive. It will return here if restored.' : file.folderName || 'Workspace file'}{last ? ` - ${ACTION_LABEL[last.action] || last.action} by ${last.actorName}` : ''}</small> : null}</span>
                     </Link>
                   </td>
                   <td>{formatDate(file.updatedAt || file.createdAt)}{details && last ? <small className="employee-cell-sub">{timeAgo(last.at)}</small> : null}</td>

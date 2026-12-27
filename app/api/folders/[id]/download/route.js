@@ -6,8 +6,11 @@ import { getSessionUser } from '../../../../../lib/auth';
 import { breadcrumb, canDownload, canView, descendantIds } from '../../../../../lib/permissions';
 import { getFolder, listFiles, loadTree, logActivity } from '../../../../../lib/repo';
 import { getStorage } from '../../../../../lib/storage';
+import { getZipLimitViolation } from '../../../../../lib/zip-policy';
 
 export const runtime = 'nodejs';
+export const maxDuration = 300;
+
 
 function safeZipSegment(value) {
   const segment = String(value || '').replace(/[\\/\0-\x1f\x7f]/g, '_').trim();
@@ -60,6 +63,20 @@ export async function GET(_request, { params }) {
   if (files.some((file) => !canDownload(user, file.folderId, tree))) {
     return NextResponse.json({ error: 'FOLDER_CONTAINS_FILES_WITHOUT_DOWNLOAD_ACCESS' }, { status: 403 });
   }
+  const totalBytes = files.reduce((total, file) => total + Math.max(0, Number(file.size) || 0), 0);
+  const preflight = new URL(_request.url).searchParams.get('preflight') === '1';
+  const limitViolation = getZipLimitViolation(files);
+  if (limitViolation) {
+    return NextResponse.json({
+      error: 'ZIP_LIMIT_EXCEEDED',
+      ...limitViolation,
+      fileCount: files.length,
+      totalBytes,
+      message: `This folder has ${files.length} files totaling ${totalBytes} bytes. ZIP downloads are limited to ${limitViolation.maxFiles} files and 512 MiB; download smaller subfolders or individual files.`,
+    }, { status: 413 });
+  }
+
+  if (preflight) return NextResponse.json({ ok: true, fileCount: files.length, totalBytes });
 
   const storage = await getStorage();
   let firstDownload = null;

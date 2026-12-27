@@ -1,6 +1,6 @@
 import Link from 'next/link';
 import { adminUser } from '../../lib/guard';
-import { getSettings, counts, listFiles, listUsers, listActivities } from '../../lib/repo';
+import { getSettings, counts, listFiles, listUsers, listActivities, listAccessRequests } from '../../lib/repo';
 import { getStorage, driverName } from '../../lib/storage';
 import { formatBytes, formatDateTime, fileKind } from '../../lib/format';
 import Shell from '../../components/Shell';
@@ -10,11 +10,12 @@ import ActivityFeed from '../../components/ActivityFeed';
 export default async function AdminDashboard() {
   const user = await adminUser();
   const settings = await getSettings();
-  const [stats, files, users, activities] = await Promise.all([
+  const [stats, files, users, activities, pendingRequests] = await Promise.all([
     counts(),
     listFiles({ limit: 6 }),
     listUsers(),
     listActivities({ limit: 7 }),
+    listAccessRequests({ status: 'pending', pageSize: 1 }),
   ]);
 
   let usage = { used: stats.size, limit: 15 * 1024 ** 3 };
@@ -37,6 +38,9 @@ export default async function AdminDashboard() {
       subtitle="A quick view of company files and team access"
       actions={
         <>
+          <Link href="/admin/requests" className="btn btn-ghost">
+            <Icon name="lock" size={16} /> Access requests{pendingRequests.total ? ` (${pendingRequests.total})` : ''}
+          </Link>
           <Link href="/admin/users" className="btn btn-ghost">
             <Icon name="users" size={16} /> New user
           </Link>

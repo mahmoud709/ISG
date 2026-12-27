@@ -181,6 +181,7 @@ export default function UploadBox({ folderId, directUpload = false, compact = fa
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
+        uploadToken,
         folderId: targetFolderId,
         driveFileId: uploaded.id,
         name: uploaded.name || file.name,

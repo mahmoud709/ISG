@@ -13,6 +13,7 @@ const ADMIN_NAV = [
   { href: '/admin', label: 'Dashboard', icon: 'dashboard', key: 'dashboard' },
   { href: '/admin/users', label: 'Users', icon: 'users', key: 'users' },
   { href: '/admin/folders', label: 'Folders and permissions', icon: 'folder', key: 'folders' },
+  { href: '/admin/requests', label: 'Access requests', icon: 'lock', key: 'requests' },
   { href: '/admin/files', label: 'All files', icon: 'files', key: 'files' },
   { href: '/admin/activity', label: 'Activity log', icon: 'activity', key: 'activity' },
   { href: '/admin/settings', label: 'Settings and identity', icon: 'settings', key: 'settings' },
